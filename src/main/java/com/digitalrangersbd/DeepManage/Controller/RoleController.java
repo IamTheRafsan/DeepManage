@@ -33,6 +33,9 @@ public class RoleController {
             Role createdRole = roleService.createRole(dto);
             return ResponseEntity.status(HttpStatus.CREATED).body(createdRole);
         }
+        catch (SecurityException e){
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         catch (Exception e){
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
