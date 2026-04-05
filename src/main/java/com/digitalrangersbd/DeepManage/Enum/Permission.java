@@ -44,9 +44,6 @@ public enum Permission {
     UPDATE_SALE,
     DELETE_SALE,
 
-    //SALE_REPORT
-    VIEW_SALE_REPORT,
-
     //STOCK
     VIEW_STOCK,
     CREATE_STOCK,
@@ -106,6 +103,10 @@ public enum Permission {
     CREATE_PAYMENT_TYPE,
     UPDATE_PAYMENT_TYPE,
     DELETE_PAYMENT_TYPE,
+
+    //Reports
+    VIEW_PURCHASE_REPORT,
+    VIEW_SALE_REPORT
 
 
 }

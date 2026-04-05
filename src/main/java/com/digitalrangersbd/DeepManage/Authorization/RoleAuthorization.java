@@ -9,8 +9,6 @@ import jakarta.servlet.ServletOutputStream;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import java.util.Optional;
-import java.util.Set;
 
 @Service
 public class RoleAuthorization {
@@ -240,11 +238,6 @@ public class RoleAuthorization {
         return hasPermission(userId, Permission.DELETE_SALE);
     }
 
-    //Check before Viewing Sale Report
-    public boolean hasViewSaleReportPermission(String userId){
-        return hasPermission(userId, Permission.VIEW_SALE_REPORT);
-    }
-
     //Check for creating StockAdjustment
     public boolean hasCreateStockAdjustmentPermission(String userId){
         return hasPermission(userId, Permission.CREATE_STOCK);
@@ -401,5 +394,14 @@ public class RoleAuthorization {
         return hasPermission(userId, Permission.DELETE_DEPOSIT);
     }
 
-}
+    //Checking Reports
 
+    public boolean hasViewPurchaseReportPermission(String userId){
+        return hasPermission(userId, Permission.VIEW_PURCHASE_REPORT);
+    }
+
+    public boolean hasViewSaleReportPermission(String userId){
+        return hasPermission(userId, Permission.VIEW_SALE_REPORT);
+    }
+
+}

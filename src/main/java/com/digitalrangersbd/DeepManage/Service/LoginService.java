@@ -33,7 +33,6 @@ public class LoginService {
         if(dto.getEmail() != null && dto.getPassword() != null){
            user = userRepository.findByEmail(dto.getEmail())
                     .orElseThrow(() -> new RuntimeException("Email not found"));
-// System.out.println("\n\n=== PASSWORD HASH === " + passwordEncoder.encode("123456789") + " ===\n\n");
             if(!passwordEncoder.matches(dto.getPassword(), user.getPassword())){
                 throw new RuntimeException("Password does not match");
             }
