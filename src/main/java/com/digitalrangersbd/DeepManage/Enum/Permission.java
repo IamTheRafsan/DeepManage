@@ -44,6 +44,9 @@ public enum Permission {
     UPDATE_SALE,
     DELETE_SALE,
 
+    //SALE_REPORT
+    VIEW_SALE_REPORT,
+
     //STOCK
     VIEW_STOCK,
     CREATE_STOCK,

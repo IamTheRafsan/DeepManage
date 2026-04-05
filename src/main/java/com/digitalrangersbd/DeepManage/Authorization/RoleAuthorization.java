@@ -240,6 +240,11 @@ public class RoleAuthorization {
         return hasPermission(userId, Permission.DELETE_SALE);
     }
 
+    //Check before Viewing Sale Report
+    public boolean hasViewSaleReportPermission(String userId){
+        return hasPermission(userId, Permission.VIEW_SALE_REPORT);
+    }
+
     //Check for creating StockAdjustment
     public boolean hasCreateStockAdjustmentPermission(String userId){
         return hasPermission(userId, Permission.CREATE_STOCK);
