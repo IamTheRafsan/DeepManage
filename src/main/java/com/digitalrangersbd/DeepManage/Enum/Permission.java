@@ -106,7 +106,8 @@ public enum Permission {
 
     //Reports
     VIEW_PURCHASE_REPORT,
-    VIEW_SALE_REPORT
+    VIEW_SALE_REPORT,
+    VIEW_CUSTOMER_SALE_REPORT
 
 
 }

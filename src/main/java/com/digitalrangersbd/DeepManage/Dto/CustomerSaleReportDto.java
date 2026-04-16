@@ -1,0 +1,30 @@
+package com.digitalrangersbd.DeepManage.Dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDate;
+
+@Setter
+@Getter
+@NoArgsConstructor
+@AllArgsConstructor
+public class CustomerSaleReportDto {
+
+    private Long saleId;
+    private String reference;
+    private LocalDate saleDate;
+
+    private String customerId;
+    private String customerName;
+
+    private Long outletId;
+    private String outletName;
+
+    private Long paymentTypeId;
+    private String paymentTypeName;
+
+    private Double totalAmount;
+}

@@ -404,4 +404,8 @@ public class RoleAuthorization {
         return hasPermission(userId, Permission.VIEW_SALE_REPORT);
     }
 
+    public boolean hasViewCustomerSaleReportPermission(String userId){
+        return hasPermission(userId, Permission.VIEW_CUSTOMER_SALE_REPORT);
+    }
+
 }

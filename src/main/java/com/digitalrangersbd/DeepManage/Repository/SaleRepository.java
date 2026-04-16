@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Repository;
 
+import com.digitalrangersbd.DeepManage.Dto.CustomerSaleReportDto;
+import com.digitalrangersbd.DeepManage.Dto.CustomerSummaryDto;
 import com.digitalrangersbd.DeepManage.Entity.Sale;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -48,4 +50,76 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
 
     // date range + payment type
     List<Sale> findByDeletedFalseAndSaleDateBetweenAndPaymentTypeId(LocalDate startDate, LocalDate endDate, Long paymentTypeId);
+
+    //Customer Sales report
+    @Query("""
+        SELECT new com.digitalrangersbd.DeepManage.Dto.CustomerSaleReportDto(
+            s.id,
+            s.reference,
+            s.saleDate,
+            c.user_id,
+            CONCAT(
+                COALESCE(c.firstName, ''),
+                CASE
+                    WHEN c.lastName IS NOT NULL AND c.lastName <> '' THEN CONCAT(' ', c.lastName)
+                    ELSE ''
+                END
+            ),
+            o.id,
+            o.name,
+            pt.id,
+            pt.name,
+            COALESCE(SUM(si.price * si.quantity), 0.0)
+        )
+        FROM Sale s
+        LEFT JOIN s.customer c
+        LEFT JOIN s.outlet o
+        LEFT JOIN s.paymentType pt
+        LEFT JOIN s.saleItem si
+        WHERE s.deleted = false
+          AND (:customerId IS NULL OR c.user_id = :customerId)
+          AND (:startDate IS NULL OR s.saleDate >= :startDate)
+          AND (:endDate IS NULL OR s.saleDate <= :endDate)
+        GROUP BY
+            s.id, s.reference, s.saleDate,
+            c.user_id, c.firstName, c.lastName,
+            o.id, o.name,
+            pt.id, pt.name
+        ORDER BY s.saleDate DESC, s.id DESC
+    """)
+    List<CustomerSaleReportDto> getCustomerSalesReport(
+            @Param("customerId") String customerId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
+    //Customer Sales summary
+    @Query("""
+        SELECT new com.digitalrangersbd.DeepManage.Dto.CustomerSummaryDto(
+            c.user_id,
+            CONCAT(
+                COALESCE(c.firstName, ''),
+                CASE
+                    WHEN c.lastName IS NOT NULL AND c.lastName <> '' THEN CONCAT(' ', c.lastName)
+                    ELSE ''
+                END
+            ),
+            COUNT(DISTINCT s.id),
+            COALESCE(SUM(si.price * si.quantity), 0.0)
+        )
+        FROM Sale s
+        LEFT JOIN s.customer c
+        LEFT JOIN s.saleItem si
+        WHERE s.deleted = false
+          AND c IS NOT NULL
+          AND (:startDate IS NULL OR s.saleDate >= :startDate)
+          AND (:endDate IS NULL OR s.saleDate <= :endDate)
+        GROUP BY c.user_id, c.firstName, c.lastName
+        ORDER BY COALESCE(SUM(si.price * si.quantity), 0.0) DESC
+    """)
+    List<CustomerSummaryDto> getCustomerSummaryReport(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
 }
