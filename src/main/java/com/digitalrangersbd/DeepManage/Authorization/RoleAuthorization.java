@@ -338,6 +338,11 @@ public class RoleAuthorization {
         return hasPermission(userId, Permission.DELETE_EXPENSE);
     }
 
+    //Check before Viewing Expense Report
+    public boolean hasViewExpenseReportPermission(String userId){
+        return hasPermission(userId, Permission.VIEW_EXPENSE_REPORT);
+    }
+
     //Check for creating Deposit Category
     public boolean hasCreateDepositCategoryPermission(String userId){
         return hasPermission(userId, Permission.CREATE_DEPOSIT_CATEGORY);
