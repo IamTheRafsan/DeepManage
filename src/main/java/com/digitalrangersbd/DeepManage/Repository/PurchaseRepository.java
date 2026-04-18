@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Repository;
 
+import com.digitalrangersbd.DeepManage.Dto.SupplierReportDto;
+import com.digitalrangersbd.DeepManage.Dto.SupplierReportSummaryDto;
 import com.digitalrangersbd.DeepManage.Entity.Purchase;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -60,5 +62,78 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
     // Date range + payment type
     List<Purchase> findByDeletedFalseAndPurchaseDateBetweenAndPaymentTypeId(
             LocalDate startDate, LocalDate endDate, Long paymentTypeId
+    );
+
+    // Supplier Report Details
+    @Query("""
+    SELECT new com.digitalrangersbd.DeepManage.Dto.SupplierReportDto(
+        p.id,
+        p.reference,
+        p.purchaseDate,
+        s.user_id,
+        CONCAT(
+            COALESCE(s.firstName, ''),
+            CASE
+                WHEN s.lastName IS NOT NULL AND s.lastName <> '' THEN CONCAT(' ', s.lastName)
+                ELSE ''
+            END
+        ),
+        pr.id,
+        pr.name,
+        pi.price,
+        pi.quantity,
+        (pi.price * pi.quantity)
+    )
+    FROM Purchase p
+    JOIN p.supplier s
+    JOIN p.purchaseItem pi
+    JOIN pi.product pr
+    WHERE p.deleted = false
+      AND (:supplierId IS NULL OR s.user_id = :supplierId)
+      AND (:productId IS NULL OR pr.id = :productId)
+      AND (:startDate IS NULL OR p.purchaseDate >= :startDate)
+      AND (:endDate IS NULL OR p.purchaseDate <= :endDate)
+    ORDER BY p.purchaseDate DESC, p.id DESC
+""")
+    List<SupplierReportDto> getSupplierReportDetails(
+            @Param("supplierId") String supplierId,
+            @Param("productId") Long productId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
+    // Supplier Report Summary
+    @Query("""
+    SELECT new com.digitalrangersbd.DeepManage.Dto.SupplierReportSummaryDto(
+        s.user_id,
+        CONCAT(
+            COALESCE(s.firstName, ''),
+            CASE
+                WHEN s.lastName IS NOT NULL AND s.lastName <> '' THEN CONCAT(' ', s.lastName)
+                ELSE ''
+            END
+        ),
+        pr.id,
+        pr.name,
+        COALESCE(SUM(pi.quantity), 0.0),
+        COALESCE(SUM(pi.price * pi.quantity), 0.0)
+    )
+    FROM Purchase p
+    JOIN p.supplier s
+    JOIN p.purchaseItem pi
+    JOIN pi.product pr
+    WHERE p.deleted = false
+      AND (:supplierId IS NULL OR s.user_id = :supplierId)
+      AND (:productId IS NULL OR pr.id = :productId)
+      AND (:startDate IS NULL OR p.purchaseDate >= :startDate)
+      AND (:endDate IS NULL OR p.purchaseDate <= :endDate)
+    GROUP BY s.user_id, s.firstName, s.lastName, pr.id, pr.name
+    ORDER BY COALESCE(SUM(pi.price * pi.quantity), 0.0) DESC
+""")
+    List<SupplierReportSummaryDto> getSupplierReportSummary(
+            @Param("supplierId") String supplierId,
+            @Param("productId") Long productId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
     );
 }
