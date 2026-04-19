@@ -12,20 +12,100 @@ import java.util.List;
 public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     @Override
     boolean existsById(Long id);
+
     List<Expense> findByDeletedFalse();
-    List<Expense> findByDeletedFalseAndCreated_dateBetween(LocalDate startDate, LocalDate endDate);
     List<Expense> findByDeletedFalseAndOutletId(Long outletId);
     List<Expense> findByDeletedFalseAndWarehouseId(Long warehouseId);
     List<Expense> findByDeletedFalseAndCategoryId(Long categoryId);
     List<Expense> findByDeletedFalseAndPaymentTypeId(Long paymentTypeId);
     List<Expense> findByDeletedFalseAndStatus(PaymentStatus status);
-    @Query("SELECT e FROM Expense e WHERE e.userId.user_id = :userId AND e.deleted = false")
+
+    @Query("""
+        SELECT e FROM Expense e
+        WHERE e.userId.user_id = :userId
+          AND e.deleted = false
+    """)
     List<Expense> findActiveExpensesByUser(@Param("userId") String userId);
-    List<Expense> findByDeletedFalseAndCreated_dateBetweenAndOutletId(LocalDate startDate, LocalDate endDate, Long outletId);
-    List<Expense> findByDeletedFalseAndCreated_dateBetweenAndWarehouseId(LocalDate startDate, LocalDate endDate, Long warehouseId);
-    List<Expense> findByDeletedFalseAndCreated_dateBetweenAndCategoryId(LocalDate startDate, LocalDate endDate, Long categoryId);
-    List<Expense> findByDeletedFalseAndCreated_dateBetweenAndPaymentTypeId(LocalDate startDate, LocalDate endDate, Long paymentTypeId);
-    List<Expense> findByDeletedFalseAndCreated_dateBetweenAndStatus(LocalDate startDate, LocalDate endDate, PaymentStatus status);
-    @Query("SELECT e FROM Expense e WHERE e.created_date BETWEEN :startDate AND :endDate AND e.userId.user_id = :userId AND e.deleted = false")
-    List<Expense> findActiveExpensesByDateRangeAndUser(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate, @Param("userId") String userId);
+
+    @Query("""
+        SELECT e FROM Expense e
+        WHERE e.deleted = false
+          AND e.created_date BETWEEN :startDate AND :endDate
+    """)
+    List<Expense> findActiveExpensesByDateRange(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
+    @Query("""
+        SELECT e FROM Expense e
+        WHERE e.deleted = false
+          AND e.created_date BETWEEN :startDate AND :endDate
+          AND e.outlet.id = :outletId
+    """)
+    List<Expense> findActiveExpensesByDateRangeAndOutlet(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("outletId") Long outletId
+    );
+
+    @Query("""
+        SELECT e FROM Expense e
+        WHERE e.deleted = false
+          AND e.created_date BETWEEN :startDate AND :endDate
+          AND e.warehouse.id = :warehouseId
+    """)
+    List<Expense> findActiveExpensesByDateRangeAndWarehouse(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("warehouseId") Long warehouseId
+    );
+
+    @Query("""
+        SELECT e FROM Expense e
+        WHERE e.deleted = false
+          AND e.created_date BETWEEN :startDate AND :endDate
+          AND e.category.id = :categoryId
+    """)
+    List<Expense> findActiveExpensesByDateRangeAndCategory(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("categoryId") Long categoryId
+    );
+
+    @Query("""
+        SELECT e FROM Expense e
+        WHERE e.deleted = false
+          AND e.created_date BETWEEN :startDate AND :endDate
+          AND e.paymentType.id = :paymentTypeId
+    """)
+    List<Expense> findActiveExpensesByDateRangeAndPaymentType(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("paymentTypeId") Long paymentTypeId
+    );
+
+    @Query("""
+        SELECT e FROM Expense e
+        WHERE e.deleted = false
+          AND e.created_date BETWEEN :startDate AND :endDate
+          AND e.status = :status
+    """)
+    List<Expense> findActiveExpensesByDateRangeAndStatus(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("status") PaymentStatus status
+    );
+
+    @Query("""
+        SELECT e FROM Expense e
+        WHERE e.created_date BETWEEN :startDate AND :endDate
+          AND e.userId.user_id = :userId
+          AND e.deleted = false
+    """)
+    List<Expense> findActiveExpensesByDateRangeAndUser(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("userId") String userId
+    );
 }

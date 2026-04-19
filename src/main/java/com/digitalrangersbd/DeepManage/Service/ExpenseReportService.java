@@ -57,8 +57,7 @@ public class ExpenseReportService {
     // By date range
     public ExpenseReportDto getExpensesByDateRange(LocalDate startDate, LocalDate endDate) {
         checkPermission();
-        List<Expense> expenses = expenseRepository.findByDeletedFalseAndCreated_dateBetween(startDate, endDate);
-        return buildReport(expenses);
+        return buildReport(expenseRepository.findActiveExpensesByDateRange(startDate, endDate));
     }
 
     // By outlet
@@ -106,36 +105,31 @@ public class ExpenseReportService {
     // Date range + outlet
     public ExpenseReportDto getExpensesByDateRangeAndOutlet(LocalDate startDate, LocalDate endDate, Long outletId) {
         checkPermission();
-        List<Expense> expenses = expenseRepository.findByDeletedFalseAndCreated_dateBetweenAndOutletId(startDate, endDate, outletId);
-        return buildReport(expenses);
+        return buildReport(expenseRepository.findActiveExpensesByDateRangeAndOutlet(startDate, endDate, outletId));
     }
 
     // Date range + warehouse
     public ExpenseReportDto getExpensesByDateRangeAndWarehouse(LocalDate startDate, LocalDate endDate, Long warehouseId) {
         checkPermission();
-        List<Expense> expenses = expenseRepository.findByDeletedFalseAndCreated_dateBetweenAndWarehouseId(startDate, endDate, warehouseId);
-        return buildReport(expenses);
+        return buildReport(expenseRepository.findActiveExpensesByDateRangeAndWarehouse(startDate, endDate, warehouseId));
     }
 
     // Date range + category
     public ExpenseReportDto getExpensesByDateRangeAndCategory(LocalDate startDate, LocalDate endDate, Long categoryId) {
         checkPermission();
-        List<Expense> expenses = expenseRepository.findByDeletedFalseAndCreated_dateBetweenAndCategoryId(startDate, endDate, categoryId);
-        return buildReport(expenses);
+        return buildReport(expenseRepository.findActiveExpensesByDateRangeAndCategory(startDate, endDate, categoryId));
     }
 
     // Date range + payment type
     public ExpenseReportDto getExpensesByDateRangeAndPaymentType(LocalDate startDate, LocalDate endDate, Long paymentTypeId) {
         checkPermission();
-        List<Expense> expenses = expenseRepository.findByDeletedFalseAndCreated_dateBetweenAndPaymentTypeId(startDate, endDate, paymentTypeId);
-        return buildReport(expenses);
+        return buildReport(expenseRepository.findActiveExpensesByDateRangeAndPaymentType(startDate, endDate, paymentTypeId));
     }
 
     // Date range + status
     public ExpenseReportDto getExpensesByDateRangeAndStatus(LocalDate startDate, LocalDate endDate, PaymentStatus status) {
         checkPermission();
-        List<Expense> expenses = expenseRepository.findByDeletedFalseAndCreated_dateBetweenAndStatus(startDate, endDate, status);
-        return buildReport(expenses);
+        return buildReport(expenseRepository.findActiveExpensesByDateRangeAndStatus(startDate, endDate, status));
     }
 
     // Date range + user
