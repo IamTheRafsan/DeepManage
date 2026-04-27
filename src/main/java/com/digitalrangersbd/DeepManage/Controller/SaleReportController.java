@@ -1,6 +1,7 @@
 package com.digitalrangersbd.DeepManage.Controller;
 
 import com.digitalrangersbd.DeepManage.Dto.SaleReportDto;
+import com.digitalrangersbd.DeepManage.Dto.SaleReportResponseDto;
 import com.digitalrangersbd.DeepManage.Service.SaleReportService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -21,7 +22,7 @@ public class SaleReportController {
 
     //View all sales report (summary)
     @GetMapping("/all")
-    public ResponseEntity<SaleReportDto> getAllSalesReport() {
+    public ResponseEntity<SaleReportResponseDto> getAllSalesReport() {
         try {
             return ResponseEntity.ok(saleReportService.getAllSalesReport());
         }
@@ -38,7 +39,7 @@ public class SaleReportController {
 
     //Sales report by date range
     @GetMapping("/by-date")
-    public ResponseEntity<SaleReportDto> getSalesByDateRange(
+    public ResponseEntity<SaleReportResponseDto> getSalesByDateRange(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
         try {
@@ -57,7 +58,7 @@ public class SaleReportController {
 
     //Sales report by outlet
     @GetMapping("/by-outlet/{outletId}")
-    public ResponseEntity<SaleReportDto> getSalesByOutlet(@PathVariable Long outletId) {
+    public ResponseEntity<SaleReportResponseDto> getSalesByOutlet(@PathVariable Long outletId) {
         try {
             return ResponseEntity.ok(saleReportService.getSalesByOutlet(outletId));
         }
@@ -74,7 +75,7 @@ public class SaleReportController {
 
     //Sales report by customer
     @GetMapping("/by-customer/{customerId}")
-    public ResponseEntity<SaleReportDto> getSalesByCustomer(@PathVariable String customerId) {
+    public ResponseEntity<SaleReportResponseDto> getSalesByCustomer(@PathVariable String customerId) {
         try {
             return ResponseEntity.ok(saleReportService.getSalesByCustomer(customerId));
         }
@@ -91,7 +92,7 @@ public class SaleReportController {
 
     //Sales report by salesperson (soldBy)
     @GetMapping("/by-sold-by/{soldById}")
-    public ResponseEntity<SaleReportDto> getSalesBySoldBy(@PathVariable String soldById) {
+    public ResponseEntity<SaleReportResponseDto> getSalesBySoldBy(@PathVariable String soldById) {
         try {
             return ResponseEntity.ok(saleReportService.getSalesBySoldBy(soldById));
         }
@@ -108,7 +109,7 @@ public class SaleReportController {
 
     //Sales report by product
     @GetMapping("/by-product/{productId}")
-    public ResponseEntity<SaleReportDto> getSalesByProduct(@PathVariable Long productId) {
+    public ResponseEntity<SaleReportResponseDto> getSalesByProduct(@PathVariable Long productId) {
         try {
             return ResponseEntity.ok(saleReportService.getSalesByProduct(productId));
         }
@@ -125,7 +126,7 @@ public class SaleReportController {
 
     //Sales report by payment type
     @GetMapping("/by-payment-type/{paymentTypeId}")
-    public ResponseEntity<SaleReportDto> getSalesByPaymentType(@PathVariable Long paymentTypeId) {
+    public ResponseEntity<SaleReportResponseDto> getSalesByPaymentType(@PathVariable Long paymentTypeId) {
         try {
             return ResponseEntity.ok(saleReportService.getSalesByPaymentType(paymentTypeId));
         }
@@ -142,7 +143,7 @@ public class SaleReportController {
 
     //Sales report by date range + outlet (combined)
     @GetMapping("/by-date-outlet")
-    public ResponseEntity<SaleReportDto> getSalesByDateRangeAndOutlet(
+    public ResponseEntity<SaleReportResponseDto> getSalesByDateRangeAndOutlet(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam Long outletId) {
@@ -162,7 +163,7 @@ public class SaleReportController {
 
     //Sales report by date range + customer (combined)
     @GetMapping("/by-date-customer")
-    public ResponseEntity<SaleReportDto> getSalesByDateRangeAndCustomer(
+    public ResponseEntity<SaleReportResponseDto> getSalesByDateRangeAndCustomer(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam String customerId) {
@@ -182,7 +183,7 @@ public class SaleReportController {
 
     //Sales report by date range + soldBy (combined)
     @GetMapping("/by-date-sold-by")
-    public ResponseEntity<SaleReportDto> getSalesByDateRangeAndSoldBy(
+    public ResponseEntity<SaleReportResponseDto> getSalesByDateRangeAndSoldBy(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam String soldById) {
@@ -202,7 +203,7 @@ public class SaleReportController {
 
     //Sales report by date range + payment type (combined)
     @GetMapping("/by-date-payment-type")
-    public ResponseEntity<SaleReportDto> getSalesByDateRangeAndPaymentType(
+    public ResponseEntity<SaleReportResponseDto> getSalesByDateRangeAndPaymentType(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam Long paymentTypeId) {
