@@ -1,6 +1,7 @@
 package com.digitalrangersbd.DeepManage.Controller;
 
 import com.digitalrangersbd.DeepManage.Dto.PurchaseReportDto;
+import com.digitalrangersbd.DeepManage.Dto.PurchaseReportResponseDto;
 import com.digitalrangersbd.DeepManage.Service.PurchaseReportService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -21,7 +22,7 @@ public class PurchaseReportController {
 
     // View all purchase report (summary)
     @GetMapping("/all")
-    public ResponseEntity<PurchaseReportDto> getAllPurchaseReport() {
+    public ResponseEntity<PurchaseReportResponseDto> getAllPurchaseReport() {
         try {
             return ResponseEntity.ok(purchaseReportService.getAllPurchaseReport());
         }
@@ -38,7 +39,7 @@ public class PurchaseReportController {
 
     // Purchase report by date range
     @GetMapping("/by-date")
-    public ResponseEntity<PurchaseReportDto> getPurchaseByDateRange(
+    public ResponseEntity<PurchaseReportResponseDto> getPurchaseByDateRange(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
         try {
@@ -57,7 +58,7 @@ public class PurchaseReportController {
 
     // Purchase report by warehouse
     @GetMapping("/by-warehouse/{warehouseId}")
-    public ResponseEntity<PurchaseReportDto> getPurchaseByWarehouse(@PathVariable Long warehouseId) {
+    public ResponseEntity<PurchaseReportResponseDto> getPurchaseByWarehouse(@PathVariable Long warehouseId) {
         try {
             return ResponseEntity.ok(purchaseReportService.getPurchaseByWarehouse(warehouseId));
         }
@@ -74,7 +75,7 @@ public class PurchaseReportController {
 
     // Purchase report by supplier
     @GetMapping("/by-supplier/{supplierId}")
-    public ResponseEntity<PurchaseReportDto> getPurchaseBySupplier(@PathVariable String supplierId) {
+    public ResponseEntity<PurchaseReportResponseDto> getPurchaseBySupplier(@PathVariable String supplierId) {
         try {
             return ResponseEntity.ok(purchaseReportService.getPurchaseBySupplier(supplierId));
         }
@@ -91,7 +92,7 @@ public class PurchaseReportController {
 
     // Purchase report by purchasedBy (user)
     @GetMapping("/by-purchased-by/{userId}")
-    public ResponseEntity<PurchaseReportDto> getPurchaseByPurchasedBy(@PathVariable String userId) {
+    public ResponseEntity<PurchaseReportResponseDto> getPurchaseByPurchasedBy(@PathVariable String userId) {
         try {
             return ResponseEntity.ok(purchaseReportService.getPurchaseByPurchasedBy(userId));
         }
@@ -108,7 +109,7 @@ public class PurchaseReportController {
 
     // Purchase report by product
     @GetMapping("/by-product/{productId}")
-    public ResponseEntity<PurchaseReportDto> getPurchaseByProduct(@PathVariable Long productId) {
+    public ResponseEntity<PurchaseReportResponseDto> getPurchaseByProduct(@PathVariable Long productId) {
         try {
             return ResponseEntity.ok(purchaseReportService.getPurchaseByProduct(productId));
         }
@@ -125,7 +126,7 @@ public class PurchaseReportController {
 
     // Purchase report by payment type
     @GetMapping("/by-payment-type/{paymentTypeId}")
-    public ResponseEntity<PurchaseReportDto> getPurchaseByPaymentType(@PathVariable Long paymentTypeId) {
+    public ResponseEntity<PurchaseReportResponseDto> getPurchaseByPaymentType(@PathVariable Long paymentTypeId) {
         try {
             return ResponseEntity.ok(purchaseReportService.getPurchaseByPaymentType(paymentTypeId));
         }
@@ -142,7 +143,7 @@ public class PurchaseReportController {
 
     // Purchase report by date range + warehouse
     @GetMapping("/by-date-warehouse")
-    public ResponseEntity<PurchaseReportDto> getPurchaseByDateRangeAndWarehouse(
+    public ResponseEntity<PurchaseReportResponseDto> getPurchaseByDateRangeAndWarehouse(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam Long warehouseId) {
@@ -164,7 +165,7 @@ public class PurchaseReportController {
 
     // Purchase report by date range + supplier
     @GetMapping("/by-date-supplier")
-    public ResponseEntity<PurchaseReportDto> getPurchaseByDateRangeAndSupplier(
+    public ResponseEntity<PurchaseReportResponseDto> getPurchaseByDateRangeAndSupplier(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam String supplierId) {
@@ -186,7 +187,7 @@ public class PurchaseReportController {
 
     // Purchase report by date range + purchasedBy
     @GetMapping("/by-date-purchased-by")
-    public ResponseEntity<PurchaseReportDto> getPurchaseByDateRangeAndPurchasedBy(
+    public ResponseEntity<PurchaseReportResponseDto> getPurchaseByDateRangeAndPurchasedBy(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam String userId) {
@@ -208,7 +209,7 @@ public class PurchaseReportController {
 
     // Purchase report by date range + payment type
     @GetMapping("/by-date-payment-type")
-    public ResponseEntity<PurchaseReportDto> getPurchaseByDateRangeAndPaymentType(
+    public ResponseEntity<PurchaseReportResponseDto> getPurchaseByDateRangeAndPaymentType(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam Long paymentTypeId) {
