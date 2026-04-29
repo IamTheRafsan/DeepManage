@@ -22,8 +22,6 @@ public class StockReportController {
         this.stockReportService = stockReportService;
     }
 
-    // ========== PRODUCT STOCK ENDPOINTS ==========
-
     //View all products stock report (summary)
     @GetMapping("/products/all")
     public ResponseEntity<StockReportDto> getAllProductsStockReport() {

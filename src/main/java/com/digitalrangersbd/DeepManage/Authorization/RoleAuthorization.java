@@ -416,7 +416,6 @@ public class RoleAuthorization {
         return hasPermission(userId, Permission.VIEW_EXPENSE_REPORT);
     }
 
-    //Check before Viewing Stock Report
     public boolean hasViewStockReportPermission(String userId){
         return hasPermission(userId, Permission.VIEW_STOCK_REPORT);
     }
