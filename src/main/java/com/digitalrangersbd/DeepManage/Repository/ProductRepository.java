@@ -17,6 +17,17 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     boolean existsByCodeAndIdNot(String code, Long id);
 
+    // Stock report queries
+    List<Product> findByDeletedFalseAndBrandId(Long brandId);
 
+    List<Product> findByDeletedFalseAndCategoryId(Long categoryId);
+
+    List<Product> findByDeletedFalseAndStatus(ProductStatus status);
+
+    List<Product> findByDeletedFalseAndBrandIdAndCategoryId(Long brandId, Long categoryId);
+
+    List<Product> findByDeletedFalseAndStockLessThan(Float threshold);
+
+    List<Product> findByDeletedFalseAndStock(Float stock);
 
 }
