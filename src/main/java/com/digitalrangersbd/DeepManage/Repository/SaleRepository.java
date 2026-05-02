@@ -122,4 +122,62 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
             @Param("endDate") LocalDate endDate
     );
 
+    // ---- Profit & Loss Report queries ----
+
+    // Total revenue (all-time)
+    @Query("""
+        SELECT COALESCE(SUM(si.price * si.quantity), 0.0)
+        FROM Sale s
+        JOIN s.saleItem si
+        WHERE s.deleted = false
+    """)
+    Double getTotalRevenue();
+
+    // Total revenue by date range
+    @Query("""
+        SELECT COALESCE(SUM(si.price * si.quantity), 0.0)
+        FROM Sale s
+        JOIN s.saleItem si
+        WHERE s.deleted = false
+          AND s.saleDate BETWEEN :startDate AND :endDate
+    """)
+    Double getTotalRevenueByDateRange(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
+    // Total revenue by outlet
+    @Query("""
+        SELECT COALESCE(SUM(si.price * si.quantity), 0.0)
+        FROM Sale s
+        JOIN s.saleItem si
+        WHERE s.deleted = false
+          AND s.outlet.id = :outletId
+    """)
+    Double getTotalRevenueByOutlet(@Param("outletId") Long outletId);
+
+    // Total revenue by date range + outlet
+    @Query("""
+        SELECT COALESCE(SUM(si.price * si.quantity), 0.0)
+        FROM Sale s
+        JOIN s.saleItem si
+        WHERE s.deleted = false
+          AND s.saleDate BETWEEN :startDate AND :endDate
+          AND s.outlet.id = :outletId
+    """)
+    Double getTotalRevenueByDateRangeAndOutlet(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("outletId") Long outletId
+    );
+
+    // Count sales by outlet
+    long countByDeletedFalseAndOutletId(Long outletId);
+
+    // Count sales by date range
+    long countByDeletedFalseAndSaleDateBetween(LocalDate startDate, LocalDate endDate);
+
+    // Count sales by date range + outlet
+    long countByDeletedFalseAndSaleDateBetweenAndOutletId(LocalDate startDate, LocalDate endDate, Long outletId);
+
 }
