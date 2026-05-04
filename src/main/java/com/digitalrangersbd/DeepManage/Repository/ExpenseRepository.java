@@ -108,4 +108,68 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             @Param("endDate") LocalDate endDate,
             @Param("userId") String userId
     );
+
+    // ---- Profit & Loss Report queries ----
+
+    // Total expense amount (all-time)
+    @Query("""
+        SELECT COALESCE(SUM(e.amount), 0.0)
+        FROM Expense e
+        WHERE e.deleted = false
+    """)
+    Double getTotalExpenseAmount();
+
+    // Total expense amount by date range
+    @Query("""
+        SELECT COALESCE(SUM(e.amount), 0.0)
+        FROM Expense e
+        WHERE e.deleted = false
+          AND e.created_date BETWEEN :startDate AND :endDate
+    """)
+    Double getTotalExpenseAmountByDateRange(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
+    // Total expense amount by outlet
+    @Query("""
+        SELECT COALESCE(SUM(e.amount), 0.0)
+        FROM Expense e
+        WHERE e.deleted = false
+          AND e.outlet.id = :outletId
+    """)
+    Double getTotalExpenseAmountByOutlet(@Param("outletId") Long outletId);
+
+    // Total expense amount by date range + outlet
+    @Query("""
+        SELECT COALESCE(SUM(e.amount), 0.0)
+        FROM Expense e
+        WHERE e.deleted = false
+          AND e.created_date BETWEEN :startDate AND :endDate
+          AND e.outlet.id = :outletId
+    """)
+    Double getTotalExpenseAmountByDateRangeAndOutlet(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("outletId") Long outletId
+    );
+
+    // Count expenses by outlet
+    long countByDeletedFalseAndOutletId(Long outletId);
+
+    // Count expenses by date range
+    @Query("SELECT COUNT(e) FROM Expense e WHERE e.deleted = false AND e.created_date BETWEEN :startDate AND :endDate")
+    long countActiveExpensesByDateRange(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
+    // Count expenses by date range + outlet
+    @Query("SELECT COUNT(e) FROM Expense e WHERE e.deleted = false AND e.created_date BETWEEN :startDate AND :endDate AND e.outlet.id = :outletId")
+    long countActiveExpensesByDateRangeAndOutlet(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("outletId") Long outletId
+    );
+
 }

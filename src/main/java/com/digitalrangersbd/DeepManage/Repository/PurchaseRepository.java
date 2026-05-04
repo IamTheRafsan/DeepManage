@@ -136,4 +136,32 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate
     );
+
+    // ---- Profit & Loss Report queries ----
+
+    // Total COGS (all-time)
+    @Query("""
+        SELECT COALESCE(SUM(pi.price * pi.quantity), 0.0)
+        FROM Purchase p
+        JOIN p.purchaseItem pi
+        WHERE p.deleted = false
+    """)
+    Double getTotalCost();
+
+    // Total COGS by date range
+    @Query("""
+        SELECT COALESCE(SUM(pi.price * pi.quantity), 0.0)
+        FROM Purchase p
+        JOIN p.purchaseItem pi
+        WHERE p.deleted = false
+          AND p.purchaseDate BETWEEN :startDate AND :endDate
+    """)
+    Double getTotalCostByDateRange(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
+    // Count purchases by date range
+    long countByDeletedFalseAndPurchaseDateBetween(LocalDate startDate, LocalDate endDate);
+
 }

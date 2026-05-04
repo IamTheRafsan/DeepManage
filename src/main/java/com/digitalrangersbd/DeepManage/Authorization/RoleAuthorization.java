@@ -420,4 +420,8 @@ public class RoleAuthorization {
         return hasPermission(userId, Permission.VIEW_STOCK_REPORT);
     }
 
+    public boolean hasViewProfitLossReportPermission(String userId){
+        return hasPermission(userId, Permission.VIEW_PROFIT_LOSS_REPORT);
+    }
+
 }
