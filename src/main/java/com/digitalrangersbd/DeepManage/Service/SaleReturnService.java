@@ -155,12 +155,11 @@ public class SaleReturnService {
             throw new RuntimeException("Cannot update a deleted sale return.");
         }
 
-        if (dto.getReference() != null && !dto.getReference().equals(saleReturn.getReference())) {
-            if (saleReturnRepository.existsByReference(dto.getReference())) {
-                throw new RuntimeException("Sale return reference already exists.");
-            }
-
-            saleReturn.setReference(dto.getReference());
+        if (saleReturnRepository.existsByReferenceAndIdNot(
+                dto.getReference(),
+                id
+        )) {
+            throw new RuntimeException("Sale return reference already exists.");
         }
 
         if (dto.getReturnDate() != null) {

@@ -10,4 +10,6 @@ public interface SaleReturnRepository extends JpaRepository<SaleReturn, Long> {
     boolean existsByReference(String reference);
 
     List<SaleReturn> findByDeletedFalse();
+
+    boolean existsByReferenceAndIdNot(String reference, Long id);
 }
