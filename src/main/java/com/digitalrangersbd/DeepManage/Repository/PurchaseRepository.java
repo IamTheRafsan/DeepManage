@@ -164,4 +164,28 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
     // Count purchases by date range
     long countByDeletedFalseAndPurchaseDateBetween(LocalDate startDate, LocalDate endDate);
 
+    //Filter Ui for Purchase Report
+    @Query("""
+        SELECT DISTINCT p
+        FROM Purchase p
+        LEFT JOIN p.purchaseItem pi
+        WHERE p.deleted = false
+          AND (:startDate IS NULL OR p.purchaseDate >= :startDate)
+          AND (:endDate IS NULL OR p.purchaseDate <= :endDate)
+          AND (:warehouseId IS NULL OR p.warehouse.id = :warehouseId)
+          AND (:supplierId IS NULL OR p.supplier.user_id = :supplierId)
+          AND (:purchasedById IS NULL OR p.purchasedBy.user_id = :purchasedById)
+          AND (:productId IS NULL OR pi.product.id = :productId)
+          AND (:paymentTypeId IS NULL OR p.paymentType.id = :paymentTypeId)
+    """)
+    List<Purchase> findPurchaseReportByFilters(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("warehouseId") Long warehouseId,
+            @Param("supplierId") String supplierId,
+            @Param("purchasedById") String purchasedById,
+            @Param("productId") Long productId,
+            @Param("paymentTypeId") Long paymentTypeId
+    );
+
 }

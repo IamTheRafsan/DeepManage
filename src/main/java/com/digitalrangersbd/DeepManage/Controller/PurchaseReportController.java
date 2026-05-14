@@ -20,6 +20,29 @@ public class PurchaseReportController {
         this.purchaseReportService = purchaseReportService;
     }
 
+    @GetMapping
+    public ResponseEntity<PurchaseReportResponseDto> getPurchaseReport(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) Long warehouseId,
+            @RequestParam(required = false) String supplierId,
+            @RequestParam(required = false) String purchasedById,
+            @RequestParam(required = false) Long productId,
+            @RequestParam(required = false) Long paymentTypeId
+    ) {
+        PurchaseReportResponseDto report = purchaseReportService.getPurchaseReportByFilters(
+                startDate,
+                endDate,
+                warehouseId,
+                supplierId,
+                purchasedById,
+                productId,
+                paymentTypeId
+        );
+
+        return ResponseEntity.ok(report);
+    }
+
     // View all purchase report (summary)
     @GetMapping("/all")
     public ResponseEntity<PurchaseReportResponseDto> getAllPurchaseReport() {

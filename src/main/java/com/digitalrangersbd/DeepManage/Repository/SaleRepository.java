@@ -180,4 +180,27 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
     // Count sales by date range + outlet
     long countByDeletedFalseAndSaleDateBetweenAndOutletId(LocalDate startDate, LocalDate endDate, Long outletId);
 
+    //Filter UI for Sale Report
+    @Query("""
+        SELECT DISTINCT s
+        FROM Sale s
+        LEFT JOIN s.saleItem si
+        WHERE s.deleted = false
+          AND (:startDate IS NULL OR s.saleDate >= :startDate)
+          AND (:endDate IS NULL OR s.saleDate <= :endDate)
+          AND (:outletId IS NULL OR s.outlet.id = :outletId)
+          AND (:customerId IS NULL OR s.customer.user_id = :customerId)
+          AND (:soldById IS NULL OR s.soldBy.user_id = :soldById)
+          AND (:productId IS NULL OR si.product.id = :productId)
+          AND (:paymentTypeId IS NULL OR s.paymentType.id = :paymentTypeId)
+    """)
+    List<Sale> findSaleReportByFilters(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("outletId") Long outletId,
+            @Param("customerId") String customerId,
+            @Param("soldById") String soldById,
+            @Param("productId") Long productId,
+            @Param("paymentTypeId") Long paymentTypeId
+    );
 }

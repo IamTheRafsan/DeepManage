@@ -36,6 +36,30 @@ public class PurchaseReportService {
         }
     }
 
+    public PurchaseReportResponseDto getPurchaseReportByFilters(
+            LocalDate startDate,
+            LocalDate endDate,
+            Long warehouseId,
+            String supplierId,
+            String purchasedById,
+            Long productId,
+            Long paymentTypeId
+    ) {
+        checkPermission();
+
+        List<Purchase> purchases = purchaseRepository.findPurchaseReportByFilters(
+                startDate,
+                endDate,
+                warehouseId,
+                supplierId,
+                purchasedById,
+                productId,
+                paymentTypeId
+        );
+
+        return buildReport(purchases);
+    }
+
     // ---- Main report builder
     private PurchaseReportResponseDto buildReport(List<Purchase> purchases) {
 

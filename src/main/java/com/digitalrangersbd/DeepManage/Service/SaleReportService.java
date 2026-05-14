@@ -35,6 +35,30 @@ public class SaleReportService {
         }
     }
 
+    public SaleReportResponseDto getSaleReportByFilters(
+            LocalDate startDate,
+            LocalDate endDate,
+            Long outletId,
+            String customerId,
+            String soldById,
+            Long productId,
+            Long paymentTypeId
+    ) {
+        checkPermission();
+
+        List<Sale> sales = saleRepository.findSaleReportByFilters(
+                startDate,
+                endDate,
+                outletId,
+                customerId,
+                soldById,
+                productId,
+                paymentTypeId
+        );
+
+        return buildReport(sales);
+    }
+
     // ---- Main report builder
     private SaleReportResponseDto buildReport(List<Sale> sales) {
 
