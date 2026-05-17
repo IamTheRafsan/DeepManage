@@ -7,6 +7,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
+
 @Entity
 @Table(name = "sale_item")
 @Setter
@@ -32,4 +34,5 @@ public class SaleItem {
 
     private float quantity;
 
+    private double itemTotal;
 }

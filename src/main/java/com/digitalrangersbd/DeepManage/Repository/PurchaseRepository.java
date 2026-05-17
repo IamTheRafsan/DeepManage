@@ -177,6 +177,7 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
           AND (:purchasedById IS NULL OR p.purchasedBy.user_id = :purchasedById)
           AND (:productId IS NULL OR pi.product.id = :productId)
           AND (:paymentTypeId IS NULL OR p.paymentType.id = :paymentTypeId)
+          AND (:reference IS NULL OR LOWER(p.reference) LIKE LOWER(CONCAT('%', :reference, '%')))
     """)
     List<Purchase> findPurchaseReportByFilters(
             @Param("startDate") LocalDate startDate,
@@ -185,7 +186,28 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
             @Param("supplierId") String supplierId,
             @Param("purchasedById") String purchasedById,
             @Param("productId") Long productId,
-            @Param("paymentTypeId") Long paymentTypeId
+            @Param("paymentTypeId") Long paymentTypeId,
+            @Param("reference") String reference
+    );
+
+    //For Supplier Report
+    @Query("""
+    SELECT DISTINCT p
+    FROM Purchase p
+    LEFT JOIN FETCH p.supplier
+    LEFT JOIN FETCH p.purchaseItem pi
+    LEFT JOIN FETCH pi.product
+    WHERE p.deleted = false
+      AND (:supplierId IS NULL OR p.supplier.user_id = :supplierId)
+      AND (:startDate IS NULL OR p.purchaseDate >= :startDate)
+      AND (:endDate IS NULL OR p.purchaseDate <= :endDate)
+      AND (:productId IS NULL OR pi.product.id = :productId)
+""")
+    List<Purchase> findSupplierReportPurchases(
+            @Param("supplierId") String supplierId,
+            @Param("productId") Long productId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
     );
 
 }

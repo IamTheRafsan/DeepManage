@@ -25,4 +25,6 @@ public class PurchaseItemDto {
 
     private float quantity;
 
+    private double itemTotal;
+
 }

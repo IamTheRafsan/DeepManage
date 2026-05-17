@@ -35,5 +35,7 @@ public class PurchaseItem {
 
     private float quantity;
 
+    private double itemTotal;
+
 
 }

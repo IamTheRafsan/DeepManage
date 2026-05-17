@@ -88,6 +88,17 @@ public class PurchaseService {
                 }
             }
 
+            double totalAmount = 0.0;
+
+            for (PurchaseItem item : purchase.getPurchaseItem()) {
+                double itemTotal = item.getPrice() * item.getQuantity();
+                item.setItemTotal(itemTotal);
+
+                totalAmount += itemTotal;
+            }
+
+            purchase.setTotalAmount(totalAmount);
+
             return purchaseRepository.save(purchase);
         }
     }
@@ -169,6 +180,17 @@ public class PurchaseService {
                                 purchase.getPurchaseItem().add(item);
                             }
                         }
+
+                        double totalAmount = 0.0;
+
+                        for (PurchaseItem item : purchase.getPurchaseItem()) {
+                            double itemTotal = item.getPrice() * item.getQuantity();
+                            item.setItemTotal(itemTotal);
+
+                            totalAmount += itemTotal;
+                        }
+
+                        purchase.setTotalAmount(totalAmount);
 
                         return purchaseRepository.save(purchase);
                     })

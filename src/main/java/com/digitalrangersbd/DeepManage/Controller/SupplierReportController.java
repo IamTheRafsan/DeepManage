@@ -1,6 +1,6 @@
 package com.digitalrangersbd.DeepManage.Controller;
 
-import com.digitalrangersbd.DeepManage.Dto.SupplierReportDto;
+import com.digitalrangersbd.DeepManage.Dto.SupplierReportDetailsDto;
 import com.digitalrangersbd.DeepManage.Dto.SupplierReportSummaryDto;
 import com.digitalrangersbd.DeepManage.Service.SupplierReportService;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -23,7 +23,7 @@ public class SupplierReportController {
     }
 
     @GetMapping("/details")
-    public ResponseEntity<List<SupplierReportDto>> getSupplierReportDetails(
+    public ResponseEntity<List<SupplierReportDetailsDto>> getSupplierReportDetails(
             @RequestParam(required = false) String supplierId,
             @RequestParam(required = false) Long productId,
             @RequestParam(required = false)
@@ -32,15 +32,22 @@ public class SupplierReportController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
     ) {
         try {
-            List<SupplierReportDto> report =
-                    supplierReportService.getSupplierReportDetails(
-                            supplierId, productId, startDate, endDate
+            List<SupplierReportDetailsDto> report =
+                    supplierReportService.getSupplierDetails(
+                            supplierId,
+                            productId,
+                            startDate,
+                            endDate
                     );
+
             return ResponseEntity.ok(report);
+
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+
         } catch (Exception e) {
             return ResponseEntity.ok(Collections.emptyList());
         }
@@ -57,14 +64,21 @@ public class SupplierReportController {
     ) {
         try {
             List<SupplierReportSummaryDto> report =
-                    supplierReportService.getSupplierReportSummary(
-                            supplierId, productId, startDate, endDate
+                    supplierReportService.getSupplierSummary(
+                            supplierId,
+                            productId,
+                            startDate,
+                            endDate
                     );
+
             return ResponseEntity.ok(report);
+
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+
         } catch (Exception e) {
             return ResponseEntity.ok(Collections.emptyList());
         }

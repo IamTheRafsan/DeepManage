@@ -27,4 +27,5 @@ public class SaleItemDto {
 
     private float quantity;
 
+    private double itemTotal;
 }

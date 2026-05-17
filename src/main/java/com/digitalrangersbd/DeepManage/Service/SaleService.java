@@ -86,6 +86,19 @@ public class SaleService {
                 }
             }
 
+            double totalAmount = 0f;
+
+            for (SaleItem item : sale.getSaleItem()) {
+                item.setSale(sale);
+
+                double itemTotal = item.getPrice() * item.getQuantity();
+                item.setItemTotal(itemTotal);
+
+                totalAmount += itemTotal;
+            }
+
+            sale.setTotalAmount(totalAmount);
+
             return saleRepository.save(sale);
 
         }
@@ -168,6 +181,20 @@ public class SaleService {
                                 sale.getSaleItem().add(item);
                             }
                         }
+
+                        double totalAmount = 0f;
+
+                        for (SaleItem item : sale.getSaleItem()) {
+                            item.setSale(sale);
+
+                            double itemTotal = item.getPrice() * item.getQuantity();
+                            item.setItemTotal(itemTotal);
+
+                            totalAmount += itemTotal;
+                        }
+
+                        sale.setTotalAmount(totalAmount);
+
                         return saleRepository.save(sale);
 
                     })

@@ -28,7 +28,8 @@ public class PurchaseReportController {
             @RequestParam(required = false) String supplierId,
             @RequestParam(required = false) String purchasedById,
             @RequestParam(required = false) Long productId,
-            @RequestParam(required = false) Long paymentTypeId
+            @RequestParam(required = false) Long paymentTypeId,
+            @RequestParam(required = false) String reference
     ) {
         PurchaseReportResponseDto report = purchaseReportService.getPurchaseReportByFilters(
                 startDate,
@@ -37,7 +38,8 @@ public class PurchaseReportController {
                 supplierId,
                 purchasedById,
                 productId,
-                paymentTypeId
+                paymentTypeId,
+                reference
         );
 
         return ResponseEntity.ok(report);

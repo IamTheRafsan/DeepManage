@@ -43,7 +43,8 @@ public class PurchaseReportService {
             String supplierId,
             String purchasedById,
             Long productId,
-            Long paymentTypeId
+            Long paymentTypeId,
+            String reference
     ) {
         checkPermission();
 
@@ -54,7 +55,8 @@ public class PurchaseReportService {
                 supplierId,
                 purchasedById,
                 productId,
-                paymentTypeId
+                paymentTypeId,
+                reference
         );
 
         return buildReport(purchases);

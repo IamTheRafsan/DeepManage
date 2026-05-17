@@ -50,6 +50,8 @@ public class Sale {
     @OneToMany(mappedBy = "sale", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SaleItem> saleItem = new ArrayList<>();
 
+    private double totalAmount;
+
     @Column(nullable = false, updatable = false)
     private LocalDate created_date;
 

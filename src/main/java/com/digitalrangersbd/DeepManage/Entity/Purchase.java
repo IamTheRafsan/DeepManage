@@ -54,6 +54,8 @@ public class Purchase {
     @OneToMany(mappedBy = "purchase", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<WeightWastage> purchase = new ArrayList<>();
 
+    private Double totalAmount;
+
     @Column(nullable = false, updatable = false)
     private LocalDate created_date;
 

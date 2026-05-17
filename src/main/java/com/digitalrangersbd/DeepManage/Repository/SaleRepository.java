@@ -1,7 +1,8 @@
 package com.digitalrangersbd.DeepManage.Repository;
 
-import com.digitalrangersbd.DeepManage.Dto.CustomerSaleReportDto;
-import com.digitalrangersbd.DeepManage.Dto.CustomerSummaryDto;
+import com.digitalrangersbd.DeepManage.Dto.CustomerReportDetailsDto;
+import com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto;
+import com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto;
 import com.digitalrangersbd.DeepManage.Entity.Sale;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -50,77 +51,6 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
 
     // date range + payment type
     List<Sale> findByDeletedFalseAndSaleDateBetweenAndPaymentTypeId(LocalDate startDate, LocalDate endDate, Long paymentTypeId);
-
-    //Customer Sales report
-    @Query("""
-        SELECT new com.digitalrangersbd.DeepManage.Dto.CustomerSaleReportDto(
-            s.id,
-            s.reference,
-            s.saleDate,
-            c.user_id,
-            CONCAT(
-                COALESCE(c.firstName, ''),
-                CASE
-                    WHEN c.lastName IS NOT NULL AND c.lastName <> '' THEN CONCAT(' ', c.lastName)
-                    ELSE ''
-                END
-            ),
-            o.id,
-            o.name,
-            pt.id,
-            pt.name,
-            COALESCE(SUM(si.price * si.quantity), 0.0)
-        )
-        FROM Sale s
-        LEFT JOIN s.customer c
-        LEFT JOIN s.outlet o
-        LEFT JOIN s.paymentType pt
-        LEFT JOIN s.saleItem si
-        WHERE s.deleted = false
-          AND (:customerId IS NULL OR c.user_id = :customerId)
-          AND (:startDate IS NULL OR s.saleDate >= :startDate)
-          AND (:endDate IS NULL OR s.saleDate <= :endDate)
-        GROUP BY
-            s.id, s.reference, s.saleDate,
-            c.user_id, c.firstName, c.lastName,
-            o.id, o.name,
-            pt.id, pt.name
-        ORDER BY s.saleDate DESC, s.id DESC
-    """)
-    List<CustomerSaleReportDto> getCustomerSalesReport(
-            @Param("customerId") String customerId,
-            @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate
-    );
-
-    //Customer Sales summary
-    @Query("""
-        SELECT new com.digitalrangersbd.DeepManage.Dto.CustomerSummaryDto(
-            c.user_id,
-            CONCAT(
-                COALESCE(c.firstName, ''),
-                CASE
-                    WHEN c.lastName IS NOT NULL AND c.lastName <> '' THEN CONCAT(' ', c.lastName)
-                    ELSE ''
-                END
-            ),
-            COUNT(DISTINCT s.id),
-            COALESCE(SUM(si.price * si.quantity), 0.0)
-        )
-        FROM Sale s
-        LEFT JOIN s.customer c
-        LEFT JOIN s.saleItem si
-        WHERE s.deleted = false
-          AND c IS NOT NULL
-          AND (:startDate IS NULL OR s.saleDate >= :startDate)
-          AND (:endDate IS NULL OR s.saleDate <= :endDate)
-        GROUP BY c.user_id, c.firstName, c.lastName
-        ORDER BY COALESCE(SUM(si.price * si.quantity), 0.0) DESC
-    """)
-    List<CustomerSummaryDto> getCustomerSummaryReport(
-            @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate
-    );
 
     // ---- Profit & Loss Report queries ----
 
@@ -202,5 +132,77 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
             @Param("soldById") String soldById,
             @Param("productId") Long productId,
             @Param("paymentTypeId") Long paymentTypeId
+    );
+
+    //Customer Report
+    @Query("""
+    SELECT new com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto(
+        c.user_id,
+        CONCAT(
+            COALESCE(c.firstName, ''),
+            CASE
+                WHEN c.lastName IS NOT NULL AND c.lastName <> '' THEN CONCAT(' ', c.lastName)
+                ELSE ''
+            END
+        ),
+        COUNT(s.id),
+        COALESCE(SUM(s.totalAmount), 0.0D)
+    )
+    FROM Sale s
+    JOIN s.customer c
+    WHERE s.deleted = false
+      AND (:customerId IS NULL OR c.user_id = :customerId)
+      AND (:outletId IS NULL OR s.outlet.id = :outletId)
+      AND (:paymentTypeId IS NULL OR s.paymentType.id = :paymentTypeId)
+      AND (:startDate IS NULL OR s.saleDate >= :startDate)
+      AND (:endDate IS NULL OR s.saleDate <= :endDate)
+    GROUP BY c.user_id, c.firstName, c.lastName
+    ORDER BY COALESCE(SUM(s.totalAmount), 0.0) DESC
+""")
+    List<CustomerReportSummaryDto> getCustomerReportSummary(
+            @Param("customerId") String customerId,
+            @Param("outletId") Long outletId,
+            @Param("paymentTypeId") Long paymentTypeId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
+    @Query("""
+    SELECT new com.digitalrangersbd.DeepManage.Dto.CustomerReportDetailsDto(
+        s.id,
+        s.reference,
+        s.saleDate,
+        c.user_id,
+        CONCAT(
+            COALESCE(c.firstName, ''),
+            CASE
+                WHEN c.lastName IS NOT NULL AND c.lastName <> '' THEN CONCAT(' ', c.lastName)
+                ELSE ''
+            END
+        ),
+        o.id,
+        o.name,
+        pt.id,
+        pt.name,
+        s.totalAmount
+    )
+    FROM Sale s
+    JOIN s.customer c
+    LEFT JOIN s.outlet o
+    LEFT JOIN s.paymentType pt
+    WHERE s.deleted = false
+      AND (:customerId IS NULL OR c.user_id = :customerId)
+      AND (:outletId IS NULL OR o.id = :outletId)
+      AND (:paymentTypeId IS NULL OR pt.id = :paymentTypeId)
+      AND (:startDate IS NULL OR s.saleDate >= :startDate)
+      AND (:endDate IS NULL OR s.saleDate <= :endDate)
+    ORDER BY s.saleDate DESC
+""")
+    List<CustomerReportDetailsDto> getCustomerReportDetails(
+            @Param("customerId") String customerId,
+            @Param("outletId") Long outletId,
+            @Param("paymentTypeId") Long paymentTypeId,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
     );
 }

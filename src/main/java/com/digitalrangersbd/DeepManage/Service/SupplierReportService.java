@@ -1,13 +1,16 @@
 package com.digitalrangersbd.DeepManage.Service;
 
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
-import com.digitalrangersbd.DeepManage.Dto.SupplierReportDto;
+import com.digitalrangersbd.DeepManage.Dto.SupplierReportDetailsDto;
 import com.digitalrangersbd.DeepManage.Dto.SupplierReportSummaryDto;
+import com.digitalrangersbd.DeepManage.Entity.Purchase;
+import com.digitalrangersbd.DeepManage.Entity.PurchaseItem;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.PurchaseRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -16,43 +19,220 @@ public class SupplierReportService {
     private final PurchaseRepository purchaseRepository;
     private final RoleAuthorization roleAuthorization;
 
-    public SupplierReportService(PurchaseRepository purchaseRepository,
-                                 RoleAuthorization roleAuthorization) {
+    public SupplierReportService(
+            PurchaseRepository purchaseRepository,
+            RoleAuthorization roleAuthorization
+    ) {
         this.purchaseRepository = purchaseRepository;
         this.roleAuthorization = roleAuthorization;
     }
 
-    public List<SupplierReportDto> getSupplierReportDetails(
-            String supplierId,
-            Long productId,
-            LocalDate startDate,
-            LocalDate endDate
-    ) {
+    private void checkPermission() {
         String userId = UserContext.getUserId();
 
-        if (!roleAuthorization.hasViewSupplierReportPermission(userId)) {
-            throw new SecurityException("User does not have permission to view supplier report.");
+        if (!roleAuthorization.hasViewPurchaseReportPermission(userId)) {
+            throw new SecurityException(
+                    "User does not have permission to view supplier reports."
+            );
         }
-
-        return purchaseRepository.getSupplierReportDetails(
-                supplierId, productId, startDate, endDate
-        );
     }
 
-    public List<SupplierReportSummaryDto> getSupplierReportSummary(
+    public List<SupplierReportSummaryDto> getSupplierSummary(
             String supplierId,
             Long productId,
             LocalDate startDate,
             LocalDate endDate
     ) {
-        String userId = UserContext.getUserId();
+        checkPermission();
 
-        if (!roleAuthorization.hasViewSupplierReportPermission(userId)) {
-            throw new SecurityException("User does not have permission to view supplier report summary.");
+        List<Purchase> purchases = purchaseRepository.findSupplierReportPurchases(
+                supplierId,
+                productId,
+                startDate,
+                endDate
+        );
+
+        List<SupplierReportSummaryDto> summary = new ArrayList<>();
+
+        for (Purchase purchase : purchases) {
+            if (purchase.getPurchaseItem() == null) {
+                continue;
+            }
+
+            for (PurchaseItem item : purchase.getPurchaseItem()) {
+                if (item == null) {
+                    continue;
+                }
+
+                if (productId != null) {
+                    if (item.getProduct() == null ||
+                            item.getProduct().getId() == null ||
+                            !productId.equals(item.getProduct().getId())) {
+                        continue;
+                    }
+                }
+
+                String currentSupplierId = null;
+                String currentSupplierName = null;
+
+                if (purchase.getSupplier() != null) {
+                    currentSupplierId = purchase.getSupplier().getUser_id();
+                    currentSupplierName = getFullName(
+                            purchase.getSupplier().getFirstName(),
+                            purchase.getSupplier().getLastName()
+                    );
+                }
+
+                Long currentProductId = null;
+                String currentProductName = null;
+
+                if (item.getProduct() != null) {
+                    currentProductId = item.getProduct().getId();
+                    currentProductName = item.getProduct().getName();
+                }
+
+                double price = item.getPrice();
+                double quantity = item.getQuantity();
+                double subTotal = price * quantity;
+
+                SupplierReportSummaryDto existing = findExistingSummary(
+                        summary,
+                        currentSupplierId,
+                        currentProductId
+                );
+
+                if (existing == null) {
+                    SupplierReportSummaryDto dto = new SupplierReportSummaryDto();
+
+                    dto.setSupplierId(currentSupplierId);
+                    dto.setSupplierName(currentSupplierName);
+                    dto.setProductId(currentProductId);
+                    dto.setProductName(currentProductName);
+                    dto.setTotalQuantity(quantity);
+                    dto.setTotalAmount(subTotal);
+
+                    summary.add(dto);
+                } else {
+                    double oldQuantity = existing.getTotalQuantity() != null
+                            ? existing.getTotalQuantity()
+                            : 0.0;
+
+                    double oldAmount = existing.getTotalAmount() != null
+                            ? existing.getTotalAmount()
+                            : 0.0;
+
+                    existing.setTotalQuantity(oldQuantity + quantity);
+                    existing.setTotalAmount(oldAmount + subTotal);
+                }
+            }
         }
 
-        return purchaseRepository.getSupplierReportSummary(
-                supplierId, productId, startDate, endDate
+        return summary;
+    }
+
+    public List<SupplierReportDetailsDto> getSupplierDetails(
+            String supplierId,
+            Long productId,
+            LocalDate startDate,
+            LocalDate endDate
+    ) {
+        checkPermission();
+
+        List<Purchase> purchases = purchaseRepository.findSupplierReportPurchases(
+                supplierId,
+                productId,
+                startDate,
+                endDate
         );
+
+        List<SupplierReportDetailsDto> details = new ArrayList<>();
+
+        for (Purchase purchase : purchases) {
+            if (purchase.getPurchaseItem() == null) {
+                continue;
+            }
+
+            for (PurchaseItem item : purchase.getPurchaseItem()) {
+                if (item == null) {
+                    continue;
+                }
+
+                if (productId != null) {
+                    if (item.getProduct() == null ||
+                            item.getProduct().getId() == null ||
+                            !productId.equals(item.getProduct().getId())) {
+                        continue;
+                    }
+                }
+
+                SupplierReportDetailsDto dto = new SupplierReportDetailsDto();
+
+                dto.setPurchaseId(purchase.getId());
+                dto.setReference(purchase.getReference());
+                dto.setPurchaseDate(purchase.getPurchaseDate());
+
+                if (purchase.getSupplier() != null) {
+                    dto.setSupplierId(purchase.getSupplier().getUser_id());
+                    dto.setSupplierName(getFullName(
+                            purchase.getSupplier().getFirstName(),
+                            purchase.getSupplier().getLastName()
+                    ));
+                }
+
+                if (item.getProduct() != null) {
+                    dto.setProductId(item.getProduct().getId());
+                    dto.setProductName(item.getProduct().getName());
+                }
+
+                double price = item.getPrice();
+                double quantity = item.getQuantity();
+                double subTotal = price * quantity;
+
+                dto.setPrice(price);
+                dto.setQuantity(quantity);
+                dto.setSubTotal(subTotal);
+
+                details.add(dto);
+            }
+        }
+
+        return details;
+    }
+
+    private SupplierReportSummaryDto findExistingSummary(
+            List<SupplierReportSummaryDto> summary,
+            String supplierId,
+            Long productId
+    ) {
+        for (SupplierReportSummaryDto dto : summary) {
+            boolean sameSupplier;
+
+            if (supplierId == null) {
+                sameSupplier = dto.getSupplierId() == null;
+            } else {
+                sameSupplier = supplierId.equals(dto.getSupplierId());
+            }
+
+            boolean sameProduct;
+
+            if (productId == null) {
+                sameProduct = dto.getProductId() == null;
+            } else {
+                sameProduct = productId.equals(dto.getProductId());
+            }
+
+            if (sameSupplier && sameProduct) {
+                return dto;
+            }
+        }
+
+        return null;
+    }
+
+    private String getFullName(String firstName, String lastName) {
+        String first = firstName != null ? firstName : "";
+        String last = lastName != null ? lastName : "";
+
+        return (first + " " + last).trim();
     }
 }

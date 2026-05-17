@@ -39,6 +39,8 @@ public class PurchaseDto {
     @NotNull(message = "No products selected")
     private List<PurchaseItem> purchaseItem = new ArrayList<>();
 
+    private Double totalAmount;
+
     private LocalDate created_date;
 
     private LocalTime created_time;

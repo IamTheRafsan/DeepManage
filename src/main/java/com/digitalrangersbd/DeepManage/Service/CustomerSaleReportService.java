@@ -1,8 +1,7 @@
 package com.digitalrangersbd.DeepManage.Service;
 
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
-import com.digitalrangersbd.DeepManage.Dto.CustomerSaleReportDto;
-import com.digitalrangersbd.DeepManage.Dto.CustomerSummaryDto;
+import com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.SaleRepository;
 import org.springframework.stereotype.Service;
@@ -22,7 +21,7 @@ public class CustomerSaleReportService {
         this.roleAuthorization = roleAuthorization;
     }
 
-    public List<CustomerSaleReportDto> getCustomerSalesReport(
+    public List<CustomerReportSummaryDto> getCustomerSalesReport(
             String customerId,
             LocalDate startDate,
             LocalDate endDate
@@ -33,10 +32,16 @@ public class CustomerSaleReportService {
             throw new SecurityException("User does not have permission to view customer sales report.");
         }
 
-        return saleRepository.getCustomerSalesReport(customerId, startDate, endDate);
+        return saleRepository.getCustomerReportSummary(
+                customerId,
+                null,
+                null,
+                startDate,
+                endDate
+        );
     }
 
-    public List<CustomerSummaryDto> getCustomerSummaryReport(
+    public List<CustomerReportSummaryDto> getCustomerSummaryReport(
             LocalDate startDate,
             LocalDate endDate
     ) {
@@ -46,6 +51,12 @@ public class CustomerSaleReportService {
             throw new SecurityException("User does not have permission to view customer summary report.");
         }
 
-        return saleRepository.getCustomerSummaryReport(startDate, endDate);
+        return saleRepository.getCustomerReportSummary(
+                null,
+                null,
+                null,
+                startDate,
+                endDate
+        );
     }
 }

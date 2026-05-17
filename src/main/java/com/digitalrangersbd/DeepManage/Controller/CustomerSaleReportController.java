@@ -1,7 +1,6 @@
 package com.digitalrangersbd.DeepManage.Controller;
 
-import com.digitalrangersbd.DeepManage.Dto.CustomerSaleReportDto;
-import com.digitalrangersbd.DeepManage.Dto.CustomerSummaryDto;
+import com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto;
 import com.digitalrangersbd.DeepManage.Service.CustomerSaleReportService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -23,7 +22,7 @@ public class CustomerSaleReportController {
     }
 
     @GetMapping("/sales")
-    public ResponseEntity<List<CustomerSaleReportDto>> getCustomerSalesReport(
+    public ResponseEntity<List<CustomerReportSummaryDto>> getCustomerSalesReport(
             @RequestParam(required = false) String customerId,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
@@ -31,7 +30,7 @@ public class CustomerSaleReportController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
     ) {
         try {
-            List<CustomerSaleReportDto> report =
+            List<CustomerReportSummaryDto> report =
                     customerSaleReportService.getCustomerSalesReport(customerId, startDate, endDate);
             return ResponseEntity.ok(report);
         } catch (SecurityException e) {
@@ -44,14 +43,14 @@ public class CustomerSaleReportController {
     }
 
     @GetMapping("/summary")
-    public ResponseEntity<List<CustomerSummaryDto>> getCustomerSummaryReport(
+    public ResponseEntity<List<CustomerReportSummaryDto>> getCustomerSummaryReport(
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
     ) {
         try {
-            List<CustomerSummaryDto> report =
+            List<CustomerReportSummaryDto> report =
                     customerSaleReportService.getCustomerSummaryReport(startDate, endDate);
             return ResponseEntity.ok(report);
         } catch (SecurityException e) {

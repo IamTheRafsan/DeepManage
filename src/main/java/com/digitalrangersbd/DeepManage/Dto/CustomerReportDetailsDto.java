@@ -9,9 +9,9 @@ import java.time.LocalDate;
 
 @Setter
 @Getter
-@NoArgsConstructor
 @AllArgsConstructor
-public class CustomerSaleReportDto {
+@NoArgsConstructor
+public class CustomerReportDetailsDto {
 
     private Long saleId;
     private String reference;

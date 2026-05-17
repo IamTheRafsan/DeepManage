@@ -39,6 +39,8 @@ public class SaleDto {
     @NotNull(message = "Select products")
     private List<SaleItem> saleItem = new ArrayList<>();
 
+    private Double totalAmount;
+
     private LocalDate created_date;
 
     private LocalTime created_time;
