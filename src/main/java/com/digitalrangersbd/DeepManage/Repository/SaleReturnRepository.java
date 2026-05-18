@@ -2,6 +2,8 @@ package com.digitalrangersbd.DeepManage.Repository;
 
 import com.digitalrangersbd.DeepManage.Entity.SaleReturn;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
@@ -12,4 +14,15 @@ public interface SaleReturnRepository extends JpaRepository<SaleReturn, Long> {
     List<SaleReturn> findByDeletedFalse();
 
     boolean existsByReferenceAndIdNot(String reference, Long id);
+
+    @Query("""
+        SELECT COALESCE(SUM(sri.quantity), 0)
+        FROM SaleReturn sr
+        JOIN sr.saleReturnItems sri
+        WHERE sr.deleted = false
+          AND sri.saleItem.id = :saleItemId
+    """)
+    Double sumReturnedQuantityBySaleItemId(
+            @Param("saleItemId") Long saleItemId
+    );
 }

@@ -123,6 +123,8 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
           AND (:soldById IS NULL OR s.soldBy.user_id = :soldById)
           AND (:productId IS NULL OR si.product.id = :productId)
           AND (:paymentTypeId IS NULL OR s.paymentType.id = :paymentTypeId)
+          AND (:reference IS NULL OR LOWER(s.reference) LIKE LOWER(CONCAT('%', :reference, '%')))
+
     """)
     List<Sale> findSaleReportByFilters(
             @Param("startDate") LocalDate startDate,
@@ -131,7 +133,8 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
             @Param("customerId") String customerId,
             @Param("soldById") String soldById,
             @Param("productId") Long productId,
-            @Param("paymentTypeId") Long paymentTypeId
+            @Param("paymentTypeId") Long paymentTypeId,
+            @Param("reference") String reference
     );
 
     //Customer Report

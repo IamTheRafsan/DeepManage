@@ -1,43 +1,27 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
 import java.util.List;
 
+@Getter
+@Setter
+@AllArgsConstructor
+@NoArgsConstructor
 public class SaleReportResponseDto {
-
     private Long totalSales;
-    private double totalRevenue;
-    private double totalQuantity;
+    private Long totalReturns;
+
+    private double grossRevenue;
+    private double returnRevenue;
+    private double netRevenue;
+
+    private double soldQuantity;
+    private double returnedQuantity;
+    private double netQuantity;
+
     private List<SaleReportSaleDto> sales;
-
-    public Long getTotalSales() {
-        return totalSales;
-    }
-
-    public void setTotalSales(Long totalSales) {
-        this.totalSales = totalSales;
-    }
-
-    public double getTotalRevenue() {
-        return totalRevenue;
-    }
-
-    public void setTotalRevenue(double totalRevenue) {
-        this.totalRevenue = totalRevenue;
-    }
-
-    public double getTotalQuantity() {
-        return totalQuantity;
-    }
-
-    public void setTotalQuantity(double totalQuantity) {
-        this.totalQuantity = totalQuantity;
-    }
-
-    public List<SaleReportSaleDto> getSales() {
-        return sales;
-    }
-
-    public void setSales(List<SaleReportSaleDto> sales) {
-        this.sales = sales;
-    }
 }
