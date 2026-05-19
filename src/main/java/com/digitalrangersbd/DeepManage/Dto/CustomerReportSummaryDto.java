@@ -13,13 +13,13 @@ public class CustomerReportSummaryDto {
     private String customerId;
     private String customerName;
     private Long totalSales;
-    private Double totalAmount;
+    private double totalAmount;
 
     public CustomerReportSummaryDto(
             String customerId,
             String customerName,
             Long totalSales,
-            Double totalAmount
+            double totalAmount
     ) {
         this.customerId = customerId;
         this.customerName = customerName;

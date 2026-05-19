@@ -141,15 +141,17 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
     @Query("""
     SELECT new com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto(
         c.user_id,
-        CONCAT(
-            COALESCE(c.firstName, ''),
-            CASE
-                WHEN c.lastName IS NOT NULL AND c.lastName <> '' THEN CONCAT(' ', c.lastName)
-                ELSE ''
-            END
+        TRIM(
+            CONCAT(
+                COALESCE(c.firstName, ''), 
+                CONCAT(
+                    ' ',
+                    COALESCE(c.lastName, '')
+                )
+            )
         ),
         COUNT(s.id),
-        COALESCE(SUM(s.totalAmount), 0.0D)
+        COALESCE(SUM(s.totalAmount), 0.0)
     )
     FROM Sale s
     JOIN s.customer c
