@@ -1,5 +1,6 @@
 package com.digitalrangersbd.DeepManage.Controller;
 
+import com.digitalrangersbd.DeepManage.Dto.CustomerReportDetailsDto;
 import com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto;
 import com.digitalrangersbd.DeepManage.Service.CustomerSaleReportService;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -17,47 +18,100 @@ public class CustomerSaleReportController {
 
     private final CustomerSaleReportService customerSaleReportService;
 
-    public CustomerSaleReportController(CustomerSaleReportService customerSaleReportService) {
+    public CustomerSaleReportController(
+            CustomerSaleReportService customerSaleReportService
+    ) {
         this.customerSaleReportService = customerSaleReportService;
     }
 
-    @GetMapping("/sales")
-    public ResponseEntity<List<CustomerReportSummaryDto>> getCustomerSalesReport(
+    // DETAILS REPORT
+    @GetMapping("/details")
+    public ResponseEntity<List<CustomerReportDetailsDto>> getCustomerSalesReport(
+
             @RequestParam(required = false) String customerId,
+
+            @RequestParam(required = false) Long outletId,
+
+            @RequestParam(required = false) Long paymentTypeId,
+
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate startDate,
+
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate endDate
     ) {
+
         try {
-            List<CustomerReportSummaryDto> report =
-                    customerSaleReportService.getCustomerSalesReport(customerId, startDate, endDate);
+
+            List<CustomerReportDetailsDto> report =
+                    customerSaleReportService.getCustomerReportDetails(
+                            customerId,
+                            outletId,
+                            paymentTypeId,
+                            startDate,
+                            endDate
+                    );
+
             return ResponseEntity.ok(report);
+
         } catch (SecurityException e) {
+
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+
         } catch (RuntimeException e) {
+
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+
         } catch (Exception e) {
+
             return ResponseEntity.ok(Collections.emptyList());
         }
     }
 
+    // SUMMARY REPORT
     @GetMapping("/summary")
     public ResponseEntity<List<CustomerReportSummaryDto>> getCustomerSummaryReport(
+
+            @RequestParam(required = false) String customerId,
+
+            @RequestParam(required = false) Long outletId,
+
+            @RequestParam(required = false) Long paymentTypeId,
+
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate startDate,
+
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate endDate
     ) {
+
         try {
+
             List<CustomerReportSummaryDto> report =
-                    customerSaleReportService.getCustomerSummaryReport(startDate, endDate);
+                    customerSaleReportService.getCustomerSummaryReport(
+                            customerId,
+                            outletId,
+                            paymentTypeId,
+                            startDate,
+                            endDate
+                    );
+
             return ResponseEntity.ok(report);
+
         } catch (SecurityException e) {
+
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+
         } catch (RuntimeException e) {
+
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+
         } catch (Exception e) {
+
             return ResponseEntity.ok(Collections.emptyList());
         }
     }

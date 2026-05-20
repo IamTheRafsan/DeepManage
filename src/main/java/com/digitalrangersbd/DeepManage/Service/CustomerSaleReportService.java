@@ -1,6 +1,7 @@
 package com.digitalrangersbd.DeepManage.Service;
 
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
+import com.digitalrangersbd.DeepManage.Dto.CustomerReportDetailsDto;
 import com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.SaleRepository;
@@ -15,46 +16,61 @@ public class CustomerSaleReportService {
     private final SaleRepository saleRepository;
     private final RoleAuthorization roleAuthorization;
 
-    public CustomerSaleReportService(SaleRepository saleRepository,
-                                     RoleAuthorization roleAuthorization) {
+    public CustomerSaleReportService(
+            SaleRepository saleRepository,
+            RoleAuthorization roleAuthorization
+    ) {
         this.saleRepository = saleRepository;
         this.roleAuthorization = roleAuthorization;
     }
 
-    public List<CustomerReportSummaryDto> getCustomerSalesReport(
+    // DETAILS REPORT
+    public List<CustomerReportDetailsDto> getCustomerReportDetails(
             String customerId,
+            Long outletId,
+            Long paymentTypeId,
             LocalDate startDate,
             LocalDate endDate
     ) {
+
         String userId = UserContext.getUserId();
 
         if (!roleAuthorization.hasViewSalePermission(userId)) {
-            throw new SecurityException("User does not have permission to view customer sales report.");
+            throw new SecurityException(
+                    "User does not have permission to view customer details report."
+            );
         }
 
-        return saleRepository.getCustomerReportSummary(
+        return saleRepository.getCustomerReportDetails(
                 customerId,
-                null,
-                null,
+                outletId,
+                paymentTypeId,
                 startDate,
                 endDate
         );
     }
 
+    // SUMMARY REPORT
     public List<CustomerReportSummaryDto> getCustomerSummaryReport(
+            String customerId,
+            Long outletId,
+            Long paymentTypeId,
             LocalDate startDate,
             LocalDate endDate
     ) {
+
         String userId = UserContext.getUserId();
 
         if (!roleAuthorization.hasViewSalePermission(userId)) {
-            throw new SecurityException("User does not have permission to view customer summary report.");
+            throw new SecurityException(
+                    "User does not have permission to view customer summary report."
+            );
         }
 
         return saleRepository.getCustomerReportSummary(
-                null,
-                null,
-                null,
+                customerId,
+                outletId,
+                paymentTypeId,
                 startDate,
                 endDate
         );
