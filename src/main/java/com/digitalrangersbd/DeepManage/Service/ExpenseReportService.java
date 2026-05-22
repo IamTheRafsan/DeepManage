@@ -68,14 +68,63 @@ public class ExpenseReportService {
         report.setTotalExpenses(expenses.size());
         report.setExpenses(expenses);
 
+        if (expenses.isEmpty()) {
+            report.setTotalAmount(0);
+            report.setAverageExpense(0);
+            report.setHighestExpense(0);
+            report.setLowestExpense(0);
+            report.setPaidAmount(0);
+            report.setUnpaidAmount(0);
+            report.setDueAmount(0);
+            return report;
+        }
+
         double totalAmount = 0;
+        double paidAmount = 0;
+        double unpaidAmount = 0;
+        double dueAmount = 0;
+        double highestExpense = Double.MIN_VALUE;
+        double lowestExpense = Double.MAX_VALUE;
+
         for (Expense expense : expenses) {
             if (expense.getAmount() != null) {
-                totalAmount += expense.getAmount();
+                double amount = expense.getAmount();
+                totalAmount += amount;
+
+                // Track highest and lowest
+                if (amount > highestExpense) {
+                    highestExpense = amount;
+                }
+                if (amount < lowestExpense) {
+                    lowestExpense = amount;
+                }
+
+                // Breakdown by status
+                if (expense.getStatus() != null) {
+                    switch (expense.getStatus()) {
+                        case PAID:
+                            paidAmount += amount;
+                            break;
+                        case UNPAID:
+                            unpaidAmount += amount;
+                            break;
+                        case DUE:
+                            dueAmount += amount;
+                            break;
+                    }
+                }
             }
         }
 
+        // Set calculated values
         report.setTotalAmount(totalAmount);
+        report.setPaidAmount(paidAmount);
+        report.setUnpaidAmount(unpaidAmount);
+        report.setDueAmount(dueAmount);
+        report.setHighestExpense(highestExpense);
+        report.setLowestExpense(lowestExpense);
+        report.setAverageExpense(totalAmount / expenses.size());
+
         return report;
     }
 

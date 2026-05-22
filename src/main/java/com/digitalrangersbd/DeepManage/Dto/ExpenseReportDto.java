@@ -15,8 +15,15 @@ import java.util.List;
 public class ExpenseReportDto {
 
     private long totalExpenses;
-
     private double totalAmount;
+
+    private double averageExpense;
+    private double highestExpense;
+    private double lowestExpense;
+
+    private double paidAmount;
+    private double unpaidAmount;
+    private double dueAmount;
 
     private List<Expense> expenses;
 
