@@ -30,6 +30,38 @@ public class ExpenseReportService {
         }
     }
 
+    public ExpenseReportDto getExpenseReportByFilters(
+            LocalDate startDate,
+            LocalDate endDate,
+            Long outletId,
+            Long warehouseId,
+            Long categoryId,
+            Long paymentTypeId,
+            String paymentStatus,
+            String userId,
+            String reference
+    ) {
+        checkPermission();
+
+        // Convert paymentStatus string to Enum if provided
+        PaymentStatus status = null;
+        if (paymentStatus != null && !paymentStatus.isEmpty()) {
+            try {
+                status = PaymentStatus.valueOf(paymentStatus.toUpperCase());
+            } catch (IllegalArgumentException e) {
+                throw new RuntimeException("Invalid payment status: " + paymentStatus);
+            }
+        }
+
+        List<Expense> expenses = expenseRepository.findExpenseReportByFilters(
+                startDate, endDate, outletId, warehouseId, categoryId,
+                paymentTypeId, status, userId, reference
+        );
+
+        return buildReport(expenses);
+    }
+
+
     // ---- Build report from expense list
     private ExpenseReportDto buildReport(List<Expense> expenses) {
         ExpenseReportDto report = new ExpenseReportDto();

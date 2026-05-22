@@ -20,6 +20,36 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     List<Expense> findByDeletedFalseAndPaymentTypeId(Long paymentTypeId);
     List<Expense> findByDeletedFalseAndStatus(PaymentStatus status);
 
+    //Query with filters
+    @Query("SELECT DISTINCT e FROM Expense e " +
+            "LEFT JOIN FETCH e.outlet " +
+            "LEFT JOIN FETCH e.warehouse " +
+            "LEFT JOIN FETCH e.category " +
+            "LEFT JOIN FETCH e.paymentType " +
+            "LEFT JOIN FETCH e.userId " +
+            "WHERE e.deleted = false " +
+            "AND (:startDate IS NULL OR e.created_date >= :startDate) " +
+            "AND (:endDate IS NULL OR e.created_date <= :endDate) " +
+            "AND (:outletId IS NULL OR e.outlet.id = :outletId) " +
+            "AND (:warehouseId IS NULL OR e.warehouse.id = :warehouseId) " +
+            "AND (:categoryId IS NULL OR e.category.id = :categoryId) " +
+            "AND (:paymentTypeId IS NULL OR e.paymentType.id = :paymentTypeId) " +
+            "AND (:paymentStatus IS NULL OR e.status = :paymentStatus) " +
+            "AND (:userId IS NULL OR e.userId.user_id = :userId) " +
+            "AND (:reference IS NULL OR LOWER(e.name) LIKE LOWER(CONCAT('%', :reference, '%')))")
+    List<Expense> findExpenseReportByFilters(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("outletId") Long outletId,
+            @Param("warehouseId") Long warehouseId,
+            @Param("categoryId") Long categoryId,
+            @Param("paymentTypeId") Long paymentTypeId,
+            @Param("paymentStatus") PaymentStatus paymentStatus,
+            @Param("userId") String userId,
+            @Param("reference") String reference
+    );
+
+
     @Query("""
         SELECT e FROM Expense e
         WHERE e.userId.user_id = :userId

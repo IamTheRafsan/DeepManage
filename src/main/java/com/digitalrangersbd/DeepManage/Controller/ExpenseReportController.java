@@ -20,6 +20,33 @@ public class ExpenseReportController {
         this.expenseReportService = expenseReportService;
     }
 
+    @GetMapping
+    public ResponseEntity<ExpenseReportDto> getExpenseReport(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
+            @RequestParam(required = false) Long outletId,
+            @RequestParam(required = false) Long warehouseId,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Long paymentTypeId,
+            @RequestParam(required = false) String paymentStatus,
+            @RequestParam(required = false) String userId,
+            @RequestParam(required = false) String reference
+    ) {
+        try {
+            ExpenseReportDto report = expenseReportService.getExpenseReportByFilters(
+                    startDate, endDate, outletId, warehouseId, categoryId,
+                    paymentTypeId, paymentStatus, userId, reference
+            );
+            return ResponseEntity.ok(report);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
     //View all expenses report (summary)
     @GetMapping("/all")
     public ResponseEntity<ExpenseReportDto> getAllExpensesReport() {
