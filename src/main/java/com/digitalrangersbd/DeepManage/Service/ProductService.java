@@ -10,9 +10,9 @@ import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.BrandRepository;
 import com.digitalrangersbd.DeepManage.Repository.CategoryRepository;
 import com.digitalrangersbd.DeepManage.Repository.ProductRepository;
-import org.hibernate.procedure.ProcedureOutputs;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -51,14 +51,36 @@ public class ProductService {
             throw new RuntimeException("Category does not exits");
         }
         else{
-
             Product product = new Product();
             product.setName(dto.getName());
             product.setCode(dto.getCode());
             product.setDescription(dto.getDescription());
             product.setStatus(dto.getStatus());
-            product.setPrice(dto.getPrice());
-            product.setStock(dto.getStock());
+
+            // Convert to BigDecimal if needed
+            if (dto.getPrice() != null) {
+                product.setPrice(BigDecimal.valueOf(dto.getPrice()));
+            }
+
+            // Opening stock and minimum stock level (new fields)
+            if (dto.getOpeningStock() != null) {
+                product.setOpeningStock(BigDecimal.valueOf(dto.getOpeningStock()));
+            } else {
+                product.setOpeningStock(BigDecimal.ZERO);
+            }
+
+            if (dto.getMinimumStockLevel() != null) {
+                product.setMinimumStockLevel(BigDecimal.valueOf(dto.getMinimumStockLevel()));
+            } else {
+                product.setMinimumStockLevel(new BigDecimal("10"));
+            }
+
+            // Note: stock field is being deprecated - use openingStock + transactions instead
+            // Keep for backward compatibility
+            if (dto.getStock() != null) {
+                product.setStock(dto.getStock());
+            }
+
             product.setCreated_by_id(userId);
 
             if(dto.getBrandId() != null){
@@ -147,8 +169,24 @@ public class ProductService {
 
                         if(dto.getDescription() != null) product.setDescription(dto.getDescription());
                         if(dto.getStatus() != null) product.setStatus(dto.getStatus());
-                        if(dto.getPrice() != null) product.setPrice(dto.getPrice());
-                        if(dto.getStock() != null) product.setStock(dto.getStock());
+
+                        if(dto.getPrice() != null) {
+                            product.setPrice(BigDecimal.valueOf(dto.getPrice()));
+                        }
+
+                        // Update new stock fields
+                        if(dto.getOpeningStock() != null) {
+                            product.setOpeningStock(BigDecimal.valueOf(dto.getOpeningStock()));
+                        }
+
+                        if(dto.getMinimumStockLevel() != null) {
+                            product.setMinimumStockLevel(BigDecimal.valueOf(dto.getMinimumStockLevel()));
+                        }
+
+                        // Deprecated - keep for backward compatibility
+                        if(dto.getStock() != null) {
+                            product.setStock(dto.getStock());
+                        }
 
                         product.setUpdated_date(LocalDate.now());
                         product.setUpdated_time(LocalTime.now());
@@ -157,7 +195,7 @@ public class ProductService {
                         return productRepository.save(product);
 
                     })
-                    .orElseThrow(() -> new RuntimeException("Category not found with id " + id));
+                    .orElseThrow(() -> new RuntimeException("Product not found with id " + id));
         }
     }
 
@@ -177,6 +215,6 @@ public class ProductService {
 
                     return productRepository.save(product);
                 })
-                .orElseThrow(() -> new RuntimeException("User not found with id " + id));
+                .orElseThrow(() -> new RuntimeException("Product not found with id " + id));
     }
 }

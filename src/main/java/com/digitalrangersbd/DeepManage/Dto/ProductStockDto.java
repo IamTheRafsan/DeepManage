@@ -1,0 +1,38 @@
+package com.digitalrangersbd.DeepManage.Dto;
+
+import com.digitalrangersbd.DeepManage.Enum.StockStatus;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import java.math.BigDecimal;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class ProductStockDto {
+    private Long productId;
+    private String productName;
+    private String productCode;
+    private String brandName;
+    private String categoryName;
+    private BigDecimal price;
+    private BigDecimal minimumStockLevel;
+    private BigDecimal openingStock;
+    private BigDecimal currentStock;
+    private BigDecimal stockValue;
+
+    // Stock movements
+    private BigDecimal totalPurchased;
+    private BigDecimal totalSold;
+    private BigDecimal totalReturned;
+    private BigDecimal stockTransferredIn;
+    private BigDecimal stockTransferredOut;
+    private BigDecimal positiveAdjustment;
+    private BigDecimal negativeAdjustment;
+    private BigDecimal totalWeightLess;
+    private BigDecimal totalWeightWastage;
+
+    private StockStatus stockStatus;
+}

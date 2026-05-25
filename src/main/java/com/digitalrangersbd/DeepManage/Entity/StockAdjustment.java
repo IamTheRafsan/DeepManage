@@ -50,6 +50,8 @@ public class StockAdjustment {
     @Enumerated(EnumType.STRING)
     private StockAdjustmentStatus adjustmentType;
 
+    private boolean deleted = false;
+
     @Column(updatable = false)
     private LocalDate createdDate;
 

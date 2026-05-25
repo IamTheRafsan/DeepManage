@@ -1,25 +1,22 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
-import com.digitalrangersbd.DeepManage.Entity.Product;
+import com.digitalrangersbd.DeepManage.Enum.StockStatus;
 import lombok.AllArgsConstructor;
-import lombok.Getter;
+import lombok.Builder;
+import lombok.Data;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
-
+import java.math.BigDecimal;
 import java.util.List;
 
-@Setter
-@Getter
+@Data
+@Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class StockReportDto {
-
     private long totalProducts;
-
-    private double totalStockQuantity;
-
-    private double totalStockValue;
-
-    private List<Product> products;
-
+    private BigDecimal totalStockValue;
+    private BigDecimal totalStockQuantity;
+    private long lowStockCount;
+    private long outOfStockCount;
+    private List<ProductStockDto> products;
 }

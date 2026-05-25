@@ -7,6 +7,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
@@ -17,7 +18,6 @@ import java.time.LocalTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class Product {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -39,38 +39,29 @@ public class Product {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    private Float stock;
+
     @Enumerated(EnumType.STRING)
     private ProductStatus status;
 
-    @Column()
-    private Double price;
+    @Column(precision = 19, scale = 3)
+    private BigDecimal price;
 
-    @Column()
-    private Float stock;
+    @Column(precision = 19, scale = 3)
+    private BigDecimal openingStock = BigDecimal.ZERO;
 
-    //@Column(nullable` = false, updatable = false)
+    @Column(precision = 19, scale = 3)
+    private BigDecimal minimumStockLevel = new BigDecimal("10");
+
     private LocalDate created_date;
-
-    //@Column(nullable = false, updatable = false)
     private LocalTime created_time;
-
     private String created_by_id;
-
     private LocalDate updated_date;
-
     private LocalTime updated_time;
-
     private String updated_by_id;
-
     private boolean deleted = false;
-
     private String deletedById;
-
     private String deletedByName;
-
     private LocalDate deletedDate;
-
     private LocalTime deletedTime;
-
-
 }

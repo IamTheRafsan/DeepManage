@@ -52,4 +52,7 @@ public class ProductUpdateDto {
 
     private LocalTime updated_time;
 
+    private Double openingStock;
+
+    private Double minimumStockLevel;
 }

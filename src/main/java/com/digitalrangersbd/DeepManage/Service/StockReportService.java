@@ -1,37 +1,38 @@
+// service/StockReportService.java (Complete)
 package com.digitalrangersbd.DeepManage.Service;
 
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
-import com.digitalrangersbd.DeepManage.Dto.StockAdjustmentReportDto;
-import com.digitalrangersbd.DeepManage.Dto.StockReportDto;
+import com.digitalrangersbd.DeepManage.Dto.*;
 import com.digitalrangersbd.DeepManage.Entity.Product;
-import com.digitalrangersbd.DeepManage.Entity.StockAdjustItem;
-import com.digitalrangersbd.DeepManage.Entity.StockAdjustment;
-import com.digitalrangersbd.DeepManage.Enum.ProductStatus;
-import com.digitalrangersbd.DeepManage.Enum.StockAdjustmentStatus;
+import com.digitalrangersbd.DeepManage.Enum.StockStatus;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
-import com.digitalrangersbd.DeepManage.Repository.ProductRepository;
-import com.digitalrangersbd.DeepManage.Repository.StockAdjustmentRepository;
+import com.digitalrangersbd.DeepManage.Repository.*;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.math.BigDecimal;
+import java.util.*;
+import java.util.stream.Collectors;
 
-import java.time.LocalDate;
-import java.util.List;
-
+@Slf4j
 @Service
+@RequiredArgsConstructor
 public class StockReportService {
 
     private final ProductRepository productRepository;
-    private final StockAdjustmentRepository stockAdjustmentRepository;
+    private final PurchaseBatchRepository purchaseBatchRepository;
+    private final SaleBatchRepository saleBatchRepository;
+    private final SaleReturnBatchRepository saleReturnBatchRepository;
+    private final StockAdjustmentBatchRepository stockAdjustmentBatchRepository;
+    private final StockTransferBatchRepository stockTransferBatchRepository;
+    private final WeightLessBatchRepository weightLessBatchRepository;
+    private final WeightWastageBatchRepository weightWastageBatchRepository;
     private final RoleAuthorization roleAuthorization;
 
-    public StockReportService(ProductRepository productRepository,
-                              StockAdjustmentRepository stockAdjustmentRepository,
-                              RoleAuthorization roleAuthorization) {
-        this.productRepository = productRepository;
-        this.stockAdjustmentRepository = stockAdjustmentRepository;
-        this.roleAuthorization = roleAuthorization;
-    }
-
-    // ---- Permission check
     private void checkPermission() {
         String userId = UserContext.getUserId();
         if (!roleAuthorization.hasViewStockReportPermission(userId)) {
@@ -39,170 +40,219 @@ public class StockReportService {
         }
     }
 
-    // ---- Build product stock report
-    private StockReportDto buildProductReport(List<Product> products) {
-        StockReportDto report = new StockReportDto();
-        report.setTotalProducts(products.size());
-        report.setProducts(products);
+    @Transactional(readOnly = true)
+    public Page<ProductStockDto> getStockReport(Long warehouseId, Long outletId, Long categoryId,
+                                                String status, Pageable pageable) {
+        checkPermission();
 
-        double totalStockQuantity = 0;
-        double totalStockValue = 0;
+        // Get paginated products
+        Page<Product> productPage = productRepository.findFilteredProducts(categoryId, pageable);
+        List<Long> productIds = productPage.getContent().stream()
+                .map(Product::getId)
+                .collect(Collectors.toList());
 
-        for (Product product : products) {
-            float stock = product.getStock() != null ? product.getStock() : 0;
-            double price = product.getPrice() != null ? product.getPrice() : 0;
-            totalStockQuantity += stock;
-            totalStockValue += stock * price;
+        if (productIds.isEmpty()) {
+            return new PageImpl<>(Collections.emptyList(), pageable, 0);
         }
 
-        report.setTotalStockQuantity(totalStockQuantity);
-        report.setTotalStockValue(totalStockValue);
-        return report;
-    }
+        // Batch queries
+        Map<Long, BigDecimal> purchasedMap = getPurchasedQuantityMap(warehouseId, productIds);
+        Map<Long, BigDecimal> soldMap = getSoldQuantityMap(outletId, productIds);
+        Map<Long, BigDecimal> returnedMap = getReturnedQuantityMap(outletId, productIds);
+        Map<Long, BigDecimal> transferredInMap = getTransferredInQuantityMap(outletId, productIds);
+        Map<Long, BigDecimal> transferredOutMap = getTransferredOutQuantityMap(warehouseId, productIds);
+        Map<Long, ProductAdjustmentData> adjustmentMap = getAdjustmentMap(warehouseId, outletId, productIds);
+        Map<Long, BigDecimal> weightLessMap = getWeightLessQuantityMap(warehouseId, productIds);
+        Map<Long, BigDecimal> weightWastageMap = getWeightWastageQuantityMap(warehouseId, productIds);
 
-    // ---- Build stock adjustment report
-    private StockAdjustmentReportDto buildAdjustmentReport(List<StockAdjustment> adjustments) {
-        StockAdjustmentReportDto report = new StockAdjustmentReportDto();
-        report.setTotalAdjustments(adjustments.size());
-        report.setAdjustments(adjustments);
-
-        double totalAdjustedQuantity = 0;
-
-        for (StockAdjustment adjustment : adjustments) {
-            if (adjustment.getStockItems() != null) {
-                for (StockAdjustItem item : adjustment.getStockItems()) {
-                    if (item.getAdjustQuantity() != null) {
-                        totalAdjustedQuantity += item.getAdjustQuantity();
-                    }
-                }
-            }
+        List<ProductStockDto> dtos = new ArrayList<>();
+        for (Product product : productPage.getContent()) {
+            ProductStockDto dto = buildProductStockDto(product, purchasedMap, soldMap, returnedMap,
+                    transferredInMap, transferredOutMap, adjustmentMap, weightLessMap, weightWastageMap);
+            dtos.add(dto);
         }
 
-        report.setTotalAdjustedQuantity(totalAdjustedQuantity);
-        return report;
+        // Apply status filter in memory
+        if (status != null && !status.isEmpty()) {
+            dtos = dtos.stream()
+                    .filter(dto -> dto.getStockStatus().name().equals(status))
+                    .collect(Collectors.toList());
+        }
+
+        return new PageImpl<>(dtos, pageable, productPage.getTotalElements());
     }
 
-    // ========== PRODUCT STOCK REPORTS ==========
+    private ProductStockDto buildProductStockDto(Product product,
+                                                 Map<Long, BigDecimal> purchasedMap,
+                                                 Map<Long, BigDecimal> soldMap,
+                                                 Map<Long, BigDecimal> returnedMap,
+                                                 Map<Long, BigDecimal> transferredInMap,
+                                                 Map<Long, BigDecimal> transferredOutMap,
+                                                 Map<Long, ProductAdjustmentData> adjustmentMap,
+                                                 Map<Long, BigDecimal> weightLessMap,
+                                                 Map<Long, BigDecimal> weightWastageMap) {
 
-    // All products stock
-    public StockReportDto getAllProductsStockReport() {
-        checkPermission();
-        List<Product> products = productRepository.findByDeletedFalse();
-        return buildProductReport(products);
+        BigDecimal purchased = purchasedMap.getOrDefault(product.getId(), BigDecimal.ZERO);
+        BigDecimal sold = soldMap.getOrDefault(product.getId(), BigDecimal.ZERO);
+        BigDecimal returned = returnedMap.getOrDefault(product.getId(), BigDecimal.ZERO);
+        BigDecimal transferredIn = transferredInMap.getOrDefault(product.getId(), BigDecimal.ZERO);
+        BigDecimal transferredOut = transferredOutMap.getOrDefault(product.getId(), BigDecimal.ZERO);
+        BigDecimal weightLess = weightLessMap.getOrDefault(product.getId(), BigDecimal.ZERO);
+        BigDecimal weightWastage = weightWastageMap.getOrDefault(product.getId(), BigDecimal.ZERO);
+
+        ProductAdjustmentData adjustment = adjustmentMap.getOrDefault(product.getId(),
+                new ProductAdjustmentData(BigDecimal.ZERO, BigDecimal.ZERO));
+
+        BigDecimal openingStock = product.getOpeningStock() != null ? product.getOpeningStock() : BigDecimal.ZERO;
+        BigDecimal minimumStockLevel = product.getMinimumStockLevel() != null ? product.getMinimumStockLevel() : new BigDecimal("10");
+
+        // Calculate current stock
+        BigDecimal currentStock = openingStock
+                .add(purchased)
+                .add(returned)
+                .add(transferredIn)
+                .add(adjustment.positive)
+                .subtract(sold)
+                .subtract(transferredOut)
+                .subtract(weightLess)
+                .subtract(weightWastage)
+                .subtract(adjustment.negative);
+
+        // Calculate stock value
+        BigDecimal price = product.getPrice() != null ? product.getPrice() : BigDecimal.ZERO;
+        BigDecimal stockValue = currentStock.multiply(price);
+
+        // Determine stock status
+        StockStatus stockStatus;
+        if (currentStock.compareTo(BigDecimal.ZERO) <= 0) {
+            stockStatus = StockStatus.OUT_OF_STOCK;
+        } else if (currentStock.compareTo(minimumStockLevel) <= 0) {
+            stockStatus = StockStatus.LOW_STOCK;
+        } else {
+            stockStatus = StockStatus.IN_STOCK;
+        }
+
+        return ProductStockDto.builder()
+                .productId(product.getId())
+                .productName(product.getName())
+                .productCode(product.getCode())
+                .brandName(product.getBrand() != null ? product.getBrand().getName() : null)
+                .categoryName(product.getCategory() != null ? product.getCategory().getName() : null)
+                .price(price)
+                .minimumStockLevel(minimumStockLevel)
+                .openingStock(openingStock)
+                .currentStock(currentStock)
+                .stockValue(stockValue)
+                .totalPurchased(purchased)
+                .totalSold(sold)
+                .totalReturned(returned)
+                .stockTransferredIn(transferredIn)
+                .stockTransferredOut(transferredOut)
+                .positiveAdjustment(adjustment.positive)
+                .negativeAdjustment(adjustment.negative)
+                .totalWeightLess(weightLess)
+                .totalWeightWastage(weightWastage)
+                .stockStatus(stockStatus)
+                .build();
     }
 
-    // By brand
-    public StockReportDto getStockByBrand(Long brandId) {
-        checkPermission();
-        List<Product> products = productRepository.findByDeletedFalseAndBrandId(brandId);
-        return buildProductReport(products);
+    private Map<Long, BigDecimal> getPurchasedQuantityMap(Long warehouseId, List<Long> productIds) {
+        List<ProductQuantityProjection> results = purchaseBatchRepository
+                .getPurchasedQuantityGroupedByProductIds(warehouseId, productIds);
+        return results.stream()
+                .collect(Collectors.toMap(
+                        ProductQuantityProjection::getProductId,
+                        p -> p.getQuantity() != null ? p.getQuantity() : BigDecimal.ZERO,
+                        (v1, v2) -> v1.add(v2)
+                ));
     }
 
-    // By category
-    public StockReportDto getStockByCategory(Long categoryId) {
-        checkPermission();
-        List<Product> products = productRepository.findByDeletedFalseAndCategoryId(categoryId);
-        return buildProductReport(products);
+    private Map<Long, BigDecimal> getSoldQuantityMap(Long outletId, List<Long> productIds) {
+        List<ProductQuantityProjection> results = saleBatchRepository
+                .getSoldQuantityGroupedByProductIds(outletId, productIds);
+        return results.stream()
+                .collect(Collectors.toMap(
+                        ProductQuantityProjection::getProductId,
+                        p -> p.getQuantity() != null ? p.getQuantity() : BigDecimal.ZERO,
+                        (v1, v2) -> v1.add(v2)
+                ));
     }
 
-    // By product status
-    public StockReportDto getStockByStatus(ProductStatus status) {
-        checkPermission();
-        List<Product> products = productRepository.findByDeletedFalseAndStatus(status);
-        return buildProductReport(products);
+    private Map<Long, BigDecimal> getReturnedQuantityMap(Long outletId, List<Long> productIds) {
+        List<ProductQuantityProjection> results = saleReturnBatchRepository
+                .getReturnedQuantityGroupedByProductIds(outletId, productIds);
+        return results.stream()
+                .collect(Collectors.toMap(
+                        ProductQuantityProjection::getProductId,
+                        p -> p.getQuantity() != null ? p.getQuantity() : BigDecimal.ZERO,
+                        (v1, v2) -> v1.add(v2)
+                ));
     }
 
-    // By brand + category (combined)
-    public StockReportDto getStockByBrandAndCategory(Long brandId, Long categoryId) {
-        checkPermission();
-        List<Product> products = productRepository.findByDeletedFalseAndBrandIdAndCategoryId(brandId, categoryId);
-        return buildProductReport(products);
+    private Map<Long, BigDecimal> getTransferredInQuantityMap(Long outletId, List<Long> productIds) {
+        List<ProductQuantityProjection> results = stockTransferBatchRepository
+                .getTransferredInQuantityGroupedByProductIds(outletId, productIds);
+        return results.stream()
+                .collect(Collectors.toMap(
+                        ProductQuantityProjection::getProductId,
+                        p -> p.getQuantity() != null ? p.getQuantity() : BigDecimal.ZERO,
+                        (v1, v2) -> v1.add(v2)
+                ));
     }
 
-    // Low stock (below threshold)
-    public StockReportDto getLowStockReport(Float threshold) {
-        checkPermission();
-        List<Product> products = productRepository.findByDeletedFalseAndStockLessThan(threshold);
-        return buildProductReport(products);
+    private Map<Long, BigDecimal> getTransferredOutQuantityMap(Long warehouseId, List<Long> productIds) {
+        List<ProductQuantityProjection> results = stockTransferBatchRepository
+                .getTransferredOutQuantityGroupedByProductIds(warehouseId, productIds);
+        return results.stream()
+                .collect(Collectors.toMap(
+                        ProductQuantityProjection::getProductId,
+                        p -> p.getQuantity() != null ? p.getQuantity() : BigDecimal.ZERO,
+                        (v1, v2) -> v1.add(v2)
+                ));
     }
 
-    // Out of stock (stock = 0)
-    public StockReportDto getOutOfStockReport() {
-        checkPermission();
-        List<Product> products = productRepository.findByDeletedFalseAndStock(0f);
-        return buildProductReport(products);
+    private Map<Long, ProductAdjustmentData> getAdjustmentMap(Long warehouseId, Long outletId, List<Long> productIds) {
+        List<ProductAdjustmentProjection> results = stockAdjustmentBatchRepository
+                .getAdjustmentGroupedByProductIds(warehouseId, outletId, productIds);
+        Map<Long, ProductAdjustmentData> map = new HashMap<>();
+        for (ProductAdjustmentProjection proj : results) {
+            map.put(proj.getProductId(), new ProductAdjustmentData(
+                    proj.getPositiveAdjustment() != null ? proj.getPositiveAdjustment() : BigDecimal.ZERO,
+                    proj.getNegativeAdjustment() != null ? proj.getNegativeAdjustment() : BigDecimal.ZERO
+            ));
+        }
+        return map;
     }
 
-    // ========== STOCK ADJUSTMENT REPORTS ==========
-
-    // All adjustments
-    public StockAdjustmentReportDto getAllAdjustmentsReport() {
-        checkPermission();
-        List<StockAdjustment> adjustments = stockAdjustmentRepository.findAll();
-        return buildAdjustmentReport(adjustments);
+    private Map<Long, BigDecimal> getWeightLessQuantityMap(Long warehouseId, List<Long> productIds) {
+        List<ProductQuantityProjection> results = weightLessBatchRepository
+                .getWeightLessQuantityGroupedByProductIds(warehouseId, productIds);
+        return results.stream()
+                .collect(Collectors.toMap(
+                        ProductQuantityProjection::getProductId,
+                        p -> p.getQuantity() != null ? p.getQuantity() : BigDecimal.ZERO,
+                        (v1, v2) -> v1.add(v2)
+                ));
     }
 
-    // By date range
-    public StockAdjustmentReportDto getAdjustmentsByDateRange(LocalDate startDate, LocalDate endDate) {
-        checkPermission();
-        List<StockAdjustment> adjustments = stockAdjustmentRepository.findByCreatedDateBetween(startDate, endDate);
-        return buildAdjustmentReport(adjustments);
+    private Map<Long, BigDecimal> getWeightWastageQuantityMap(Long warehouseId, List<Long> productIds) {
+        List<ProductQuantityProjection> results = weightWastageBatchRepository
+                .getWeightWastageQuantityGroupedByProductIds(warehouseId, productIds);
+        return results.stream()
+                .collect(Collectors.toMap(
+                        ProductQuantityProjection::getProductId,
+                        p -> p.getQuantity() != null ? p.getQuantity() : BigDecimal.ZERO,
+                        (v1, v2) -> v1.add(v2)
+                ));
     }
 
-    // By warehouse
-    public StockAdjustmentReportDto getAdjustmentsByWarehouse(Long warehouseId) {
-        checkPermission();
-        List<StockAdjustment> adjustments = stockAdjustmentRepository.findByWarehouseId(warehouseId);
-        return buildAdjustmentReport(adjustments);
-    }
+    private static class ProductAdjustmentData {
+        BigDecimal positive;
+        BigDecimal negative;
 
-    // By outlet
-    public StockAdjustmentReportDto getAdjustmentsByOutlet(Long outletId) {
-        checkPermission();
-        List<StockAdjustment> adjustments = stockAdjustmentRepository.findByOutletId(outletId);
-        return buildAdjustmentReport(adjustments);
+        ProductAdjustmentData(BigDecimal positive, BigDecimal negative) {
+            this.positive = positive;
+            this.negative = negative;
+        }
     }
-
-    // By adjustment type
-    public StockAdjustmentReportDto getAdjustmentsByType(StockAdjustmentStatus type) {
-        checkPermission();
-        List<StockAdjustment> adjustments = stockAdjustmentRepository.findByAdjustmentType(type);
-        return buildAdjustmentReport(adjustments);
-    }
-
-    // By product
-    public StockAdjustmentReportDto getAdjustmentsByProduct(Long productId) {
-        checkPermission();
-        List<StockAdjustment> adjustments = stockAdjustmentRepository.findByProductId(productId);
-        return buildAdjustmentReport(adjustments);
-    }
-
-    // By adjustedBy user
-    public StockAdjustmentReportDto getAdjustmentsByUser(String userId) {
-        checkPermission();
-        List<StockAdjustment> adjustments = stockAdjustmentRepository.findByAdjustedByUserId(userId);
-        return buildAdjustmentReport(adjustments);
-    }
-
-    // Date range + warehouse
-    public StockAdjustmentReportDto getAdjustmentsByDateRangeAndWarehouse(LocalDate startDate, LocalDate endDate, Long warehouseId) {
-        checkPermission();
-        List<StockAdjustment> adjustments = stockAdjustmentRepository.findByCreatedDateBetweenAndWarehouseId(startDate, endDate, warehouseId);
-        return buildAdjustmentReport(adjustments);
-    }
-
-    // Date range + outlet
-    public StockAdjustmentReportDto getAdjustmentsByDateRangeAndOutlet(LocalDate startDate, LocalDate endDate, Long outletId) {
-        checkPermission();
-        List<StockAdjustment> adjustments = stockAdjustmentRepository.findByCreatedDateBetweenAndOutletId(startDate, endDate, outletId);
-        return buildAdjustmentReport(adjustments);
-    }
-
-    // Date range + adjustment type
-    public StockAdjustmentReportDto getAdjustmentsByDateRangeAndType(LocalDate startDate, LocalDate endDate, StockAdjustmentStatus type) {
-        checkPermission();
-        List<StockAdjustment> adjustments = stockAdjustmentRepository.findByCreatedDateBetweenAndAdjustmentType(startDate, endDate, type);
-        return buildAdjustmentReport(adjustments);
-    }
-
 }
