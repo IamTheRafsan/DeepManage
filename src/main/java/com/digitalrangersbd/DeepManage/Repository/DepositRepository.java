@@ -78,4 +78,21 @@ public interface DepositRepository extends JpaRepository<Deposit, Long> {
             @Param("endDate") LocalDate endDate,
             @Param("outletId") Long outletId
     );
+
+    // Add this method to DepositRepository
+    @Query("""
+    SELECT DISTINCT d
+    FROM Deposit d
+    WHERE d.deleted = false
+      AND (:startDate IS NULL OR d.created_date >= :startDate)
+      AND (:endDate IS NULL OR d.created_date <= :endDate)
+      AND (:outletId IS NULL OR d.outlet.id = :outletId)
+      AND (:categoryId IS NULL OR d.category.id = :categoryId)
+""")
+    List<Deposit> findDepositReportByFilters(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate,
+            @Param("outletId") Long outletId,
+            @Param("categoryId") Long categoryId
+    );
 }

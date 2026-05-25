@@ -1,23 +1,14 @@
 package com.digitalrangersbd.DeepManage.Service;
 
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
-import com.digitalrangersbd.DeepManage.Dto.ProfitLossDepositCategoryDto;
-import com.digitalrangersbd.DeepManage.Dto.ProfitLossExpenseCategoryDto;
-import com.digitalrangersbd.DeepManage.Dto.ProfitLossReportDto;
-import com.digitalrangersbd.DeepManage.Entity.Deposit;
-import com.digitalrangersbd.DeepManage.Entity.Expense;
+import com.digitalrangersbd.DeepManage.Dto.*;
+import com.digitalrangersbd.DeepManage.Entity.*;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
-import com.digitalrangersbd.DeepManage.Repository.DepositRepository;
-import com.digitalrangersbd.DeepManage.Repository.ExpenseRepository;
-import com.digitalrangersbd.DeepManage.Repository.PurchaseRepository;
-import com.digitalrangersbd.DeepManage.Repository.SaleRepository;
+import com.digitalrangersbd.DeepManage.Repository.*;
 import org.springframework.stereotype.Service;
-
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 public class ProfitLossReportService {
@@ -40,221 +31,121 @@ public class ProfitLossReportService {
         this.roleAuthorization = roleAuthorization;
     }
 
-    // ---- Permission check
     private void checkPermission() {
         String userId = UserContext.getUserId();
-
         if (!roleAuthorization.hasViewProfitLossReportPermission(userId)) {
             throw new SecurityException("User does not have permission to view profit & loss reports.");
         }
     }
 
-    // ========== Overall P&L (all-time) ==========
-    public ProfitLossReportDto getOverallProfitLoss() {
+    // Single API with all filters (like your other reports)
+    public ProfitLossReportDto getProfitLossReport(
+            LocalDate startDate,
+            LocalDate endDate,
+            Long outletId,
+            Long warehouseId,
+            Long expenseCategoryId,
+            Long depositCategoryId) {
+
         checkPermission();
 
-        // Revenue
-        double totalRevenue = safe(saleRepository.getTotalRevenue());
-        long salesCount = saleRepository.findByDeletedFalse().size();
+        // 1. Sales/Revenue with filters
+        List<Sale> sales = getFilteredSales(startDate, endDate, outletId);
+        double totalRevenue = sales.stream()
+                .mapToDouble(sale -> sale.getSaleItem().stream()
+                        .mapToDouble(item -> item.getPrice() * item.getQuantity())
+                        .sum())
+                .sum();
+        int totalSalesCount = sales.size();
+        double averageSaleValue = totalSalesCount > 0 ? totalRevenue / totalSalesCount : 0;
 
-        // COGS
-        double totalCogs = safe(purchaseRepository.getTotalCost());
-        long purchasesCount = purchaseRepository.findByDeletedFalse().size();
+        // 2. Purchases/COGS with filters
+        List<Purchase> purchases = getFilteredPurchases(startDate, endDate);
+        double totalCogs = purchases.stream()
+                .mapToDouble(purchase -> purchase.getPurchaseItem().stream()
+                        .mapToDouble(item -> item.getPrice() * item.getQuantity())
+                        .sum())
+                .sum();
+        int totalPurchasesCount = purchases.size();
+        double averagePurchaseValue = totalPurchasesCount > 0 ? totalCogs / totalPurchasesCount : 0;
 
-        // Expenses
-        double totalExpenses = safe(expenseRepository.getTotalExpenseAmount());
-        List<Expense> allExpenses = expenseRepository.findByDeletedFalse();
-        long expensesCount = allExpenses.size();
+        // 3. Expenses with filters
+        List<Expense> expenses = getFilteredExpenses(startDate, endDate, outletId, warehouseId, expenseCategoryId);
+        double totalExpenses = expenses.stream().mapToDouble(Expense::getAmount).sum();
+        int totalExpensesCount = expenses.size();
+        double averageExpense = totalExpensesCount > 0 ? totalExpenses / totalExpensesCount : 0;
 
-        // Deposits
-        double totalDeposits = safe(depositRepository.getTotalDepositAmount());
-        List<Deposit> allDeposits = depositRepository.findByDeletedFalse();
-        long depositsCount = allDeposits.size();
+        // 4. Deposits with filters
+        List<Deposit> deposits = getFilteredDeposits(startDate, endDate, outletId, depositCategoryId);
+        double totalDeposits = deposits.stream().mapToDouble(Deposit::getAmount).sum();
+        int totalDepositsCount = deposits.size();
+        double averageDeposit = totalDepositsCount > 0 ? totalDeposits / totalDepositsCount : 0;
 
-        // Build breakdowns
-        List<ProfitLossExpenseCategoryDto> expenseBreakdown = buildExpenseBreakdown(allExpenses);
-        List<ProfitLossDepositCategoryDto> depositBreakdown = buildDepositBreakdown(allDeposits);
+        // 5. Calculate profits
+        double grossProfit = totalRevenue - totalCogs;
+        double grossProfitMargin = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
 
-        return buildDto(null, null,
-                totalRevenue, salesCount,
-                totalCogs, purchasesCount,
-                totalExpenses, expensesCount,
-                totalDeposits, depositsCount,
-                expenseBreakdown, depositBreakdown);
-    }
+        double operatingProfit = grossProfit - totalExpenses;
+        double operatingProfitMargin = totalRevenue > 0 ? (operatingProfit / totalRevenue) * 100 : 0;
 
-    // ========== P&L by date range ==========
-    public ProfitLossReportDto getProfitLossByDateRange(LocalDate startDate, LocalDate endDate) {
-        checkPermission();
+        double netProfit = operatingProfit + totalDeposits;
+        double netProfitMargin = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
 
-        // Revenue
-        double totalRevenue = safe(saleRepository.getTotalRevenueByDateRange(startDate, endDate));
-        long salesCount = saleRepository.countByDeletedFalseAndSaleDateBetween(startDate, endDate);
-
-        // COGS
-        double totalCogs = safe(purchaseRepository.getTotalCostByDateRange(startDate, endDate));
-        long purchasesCount = purchaseRepository.countByDeletedFalseAndPurchaseDateBetween(startDate, endDate);
-
-        // Expenses
-        double totalExpenses = safe(expenseRepository.getTotalExpenseAmountByDateRange(startDate, endDate));
-        List<Expense> expenses = expenseRepository.findActiveExpensesByDateRange(startDate, endDate);
-        long expensesCount = expenseRepository.countActiveExpensesByDateRange(startDate, endDate);
-
-        // Deposits
-        double totalDeposits = safe(depositRepository.getTotalDepositAmountByDateRange(startDate, endDate));
-        long depositsCount = depositRepository.countActiveDepositsByDateRange(startDate, endDate);
-
-        // Build breakdowns from fetched expenses
+        // 6. Build breakdowns
         List<ProfitLossExpenseCategoryDto> expenseBreakdown = buildExpenseBreakdown(expenses);
-        // For deposits, we need to fetch the list for breakdown
-        List<Deposit> deposits = depositRepository.findByDeletedFalse().stream()
-                .filter(d -> d.getCreated_date() != null
-                        && !d.getCreated_date().isBefore(startDate)
-                        && !d.getCreated_date().isAfter(endDate))
-                .toList();
         List<ProfitLossDepositCategoryDto> depositBreakdown = buildDepositBreakdown(deposits);
 
-        return buildDto(startDate, endDate,
-                totalRevenue, salesCount,
-                totalCogs, purchasesCount,
-                totalExpenses, expensesCount,
-                totalDeposits, depositsCount,
-                expenseBreakdown, depositBreakdown);
-    }
-
-    // ========== P&L by outlet ==========
-    public ProfitLossReportDto getProfitLossByOutlet(Long outletId) {
-        checkPermission();
-
-        // Revenue
-        double totalRevenue = safe(saleRepository.getTotalRevenueByOutlet(outletId));
-        long salesCount = saleRepository.countByDeletedFalseAndOutletId(outletId);
-
-        // COGS — Purchases don't have outlet, so we use all-time total
-        double totalCogs = safe(purchaseRepository.getTotalCost());
-        long purchasesCount = purchaseRepository.findByDeletedFalse().size();
-
-        // Expenses
-        double totalExpenses = safe(expenseRepository.getTotalExpenseAmountByOutlet(outletId));
-        List<Expense> expenses = expenseRepository.findByDeletedFalseAndOutletId(outletId);
-        long expensesCount = expenses.size();
-
-        // Deposits
-        double totalDeposits = safe(depositRepository.getTotalDepositAmountByOutlet(outletId));
-        long depositsCount = depositRepository.countByDeletedFalseAndOutletId(outletId);
-
-        // Breakdowns
-        List<ProfitLossExpenseCategoryDto> expenseBreakdown = buildExpenseBreakdown(expenses);
-        List<Deposit> deposits = depositRepository.findByDeletedFalse().stream()
-                .filter(d -> d.getOutlet() != null && d.getOutlet().getId().equals(outletId))
-                .toList();
-        List<ProfitLossDepositCategoryDto> depositBreakdown = buildDepositBreakdown(deposits);
-
-        return buildDto(null, null,
-                totalRevenue, salesCount,
-                totalCogs, purchasesCount,
-                totalExpenses, expensesCount,
-                totalDeposits, depositsCount,
-                expenseBreakdown, depositBreakdown);
-    }
-
-    // ========== P&L by date range + outlet ==========
-    public ProfitLossReportDto getProfitLossByDateRangeAndOutlet(
-            LocalDate startDate, LocalDate endDate, Long outletId) {
-        checkPermission();
-
-        // Revenue
-        double totalRevenue = safe(saleRepository.getTotalRevenueByDateRangeAndOutlet(startDate, endDate, outletId));
-        long salesCount = saleRepository.countByDeletedFalseAndSaleDateBetweenAndOutletId(startDate, endDate, outletId);
-
-        // COGS — Purchases don't have outlet, use date range only
-        double totalCogs = safe(purchaseRepository.getTotalCostByDateRange(startDate, endDate));
-        long purchasesCount = purchaseRepository.countByDeletedFalseAndPurchaseDateBetween(startDate, endDate);
-
-        // Expenses
-        double totalExpenses = safe(expenseRepository.getTotalExpenseAmountByDateRangeAndOutlet(startDate, endDate, outletId));
-        long expensesCount = expenseRepository.countActiveExpensesByDateRangeAndOutlet(startDate, endDate, outletId);
-
-        // Deposits
-        double totalDeposits = safe(depositRepository.getTotalDepositAmountByDateRangeAndOutlet(startDate, endDate, outletId));
-        long depositsCount = depositRepository.countActiveDepositsByDateRangeAndOutlet(startDate, endDate, outletId);
-
-        // Breakdowns
-        List<Expense> expenses = expenseRepository.findActiveExpensesByDateRangeAndOutlet(startDate, endDate, outletId);
-        List<ProfitLossExpenseCategoryDto> expenseBreakdown = buildExpenseBreakdown(expenses);
-        List<Deposit> deposits = depositRepository.findByDeletedFalse().stream()
-                .filter(d -> d.getOutlet() != null && d.getOutlet().getId().equals(outletId))
-                .filter(d -> d.getCreated_date() != null
-                        && !d.getCreated_date().isBefore(startDate)
-                        && !d.getCreated_date().isAfter(endDate))
-                .toList();
-        List<ProfitLossDepositCategoryDto> depositBreakdown = buildDepositBreakdown(deposits);
-
-        return buildDto(startDate, endDate,
-                totalRevenue, salesCount,
-                totalCogs, purchasesCount,
-                totalExpenses, expensesCount,
-                totalDeposits, depositsCount,
-                expenseBreakdown, depositBreakdown);
-    }
-
-    // ========== Helper: Build the DTO ==========
-    private ProfitLossReportDto buildDto(
-            LocalDate startDate, LocalDate endDate,
-            double totalRevenue, long salesCount,
-            double totalCogs, long purchasesCount,
-            double totalExpenses, long expensesCount,
-            double totalDeposits, long depositsCount,
-            List<ProfitLossExpenseCategoryDto> expenseBreakdown,
-            List<ProfitLossDepositCategoryDto> depositBreakdown) {
-
+        // 7. Build and return DTO
         ProfitLossReportDto dto = new ProfitLossReportDto();
-
         dto.setStartDate(startDate);
         dto.setEndDate(endDate);
-
-        // Revenue
         dto.setTotalRevenue(totalRevenue);
-        dto.setTotalSalesCount(salesCount);
-
-        // COGS
+        dto.setTotalSalesCount(totalSalesCount);
+        dto.setAverageSaleValue(averageSaleValue);
         dto.setTotalCogs(totalCogs);
-        dto.setTotalPurchasesCount(purchasesCount);
-
-        // Gross Profit
-        double grossProfit = totalRevenue - totalCogs;
+        dto.setTotalPurchasesCount(totalPurchasesCount);
+        dto.setAveragePurchaseValue(averagePurchaseValue);
         dto.setGrossProfit(grossProfit);
-        dto.setGrossProfitMargin(totalRevenue != 0
-                ? Math.round((grossProfit / totalRevenue) * 10000.0) / 100.0
-                : 0.0);
-
-        // Expenses
+        dto.setGrossProfitMargin(Math.round(grossProfitMargin * 100) / 100.0);
         dto.setTotalExpenses(totalExpenses);
-        dto.setTotalExpensesCount(expensesCount);
-
-        // Deposits (Other Income)
+        dto.setTotalExpensesCount(totalExpensesCount);
+        dto.setAverageExpense(averageExpense);
+        dto.setOperatingProfit(operatingProfit);
+        dto.setOperatingProfitMargin(Math.round(operatingProfitMargin * 100) / 100.0);
         dto.setTotalDeposits(totalDeposits);
-        dto.setTotalDepositsCount(depositsCount);
-
-        // Net Profit
-        double netProfit = grossProfit - totalExpenses + totalDeposits;
+        dto.setTotalDepositsCount(totalDepositsCount);
+        dto.setAverageDeposit(averageDeposit);
         dto.setNetProfit(netProfit);
-        dto.setNetProfitMargin(totalRevenue != 0
-                ? Math.round((netProfit / totalRevenue) * 10000.0) / 100.0
-                : 0.0);
-
-        // Breakdowns
+        dto.setNetProfitMargin(Math.round(netProfitMargin * 100) / 100.0);
         dto.setExpenseBreakdown(expenseBreakdown);
         dto.setDepositBreakdown(depositBreakdown);
 
         return dto;
     }
 
-    // ========== Helper: Build expense category breakdown ==========
+    // Helper methods for filtering
+    private List<Sale> getFilteredSales(LocalDate startDate, LocalDate endDate, Long outletId) {
+        return saleRepository.findSaleReportByFilters(startDate, endDate, outletId, null, null, null, null, null);
+    }
+
+    private List<Purchase> getFilteredPurchases(LocalDate startDate, LocalDate endDate) {
+        if (startDate != null && endDate != null) {
+            return purchaseRepository.findByDeletedFalseAndPurchaseDateBetween(startDate, endDate);
+        }
+        return purchaseRepository.findByDeletedFalse();
+    }
+
+    private List<Expense> getFilteredExpenses(LocalDate startDate, LocalDate endDate, Long outletId, Long warehouseId, Long categoryId) {
+        return expenseRepository.findExpenseReportByFilters(startDate, endDate, outletId, warehouseId, categoryId, null, null, null, null);
+    }
+
+    private List<Deposit> getFilteredDeposits(LocalDate startDate, LocalDate endDate, Long outletId, Long categoryId) {
+        // You'll need to add this method to DepositRepository
+        return depositRepository.findDepositReportByFilters(startDate, endDate, outletId, categoryId);
+    }
+
     private List<ProfitLossExpenseCategoryDto> buildExpenseBreakdown(List<Expense> expenses) {
-
         Map<Long, ProfitLossExpenseCategoryDto> map = new LinkedHashMap<>();
-
         for (Expense expense : expenses) {
             if (expense.getCategory() != null) {
                 Long catId = expense.getCategory().getId();
@@ -262,7 +153,7 @@ public class ProfitLossReportService {
                     ProfitLossExpenseCategoryDto dto = new ProfitLossExpenseCategoryDto();
                     dto.setCategoryId(catId);
                     dto.setCategoryName(expense.getCategory().getName());
-                    dto.setTotalAmount(0);
+                    dto.setTotalAmount(0.0);
                     dto.setCount(0);
                     return dto;
                 });
@@ -270,15 +161,11 @@ public class ProfitLossReportService {
                 entry.setCount(entry.getCount() + 1);
             }
         }
-
         return new ArrayList<>(map.values());
     }
 
-    // ========== Helper: Build deposit category breakdown ==========
     private List<ProfitLossDepositCategoryDto> buildDepositBreakdown(List<Deposit> deposits) {
-
         Map<Long, ProfitLossDepositCategoryDto> map = new LinkedHashMap<>();
-
         for (Deposit deposit : deposits) {
             if (deposit.getCategory() != null) {
                 Long catId = deposit.getCategory().getId();
@@ -286,7 +173,7 @@ public class ProfitLossReportService {
                     ProfitLossDepositCategoryDto dto = new ProfitLossDepositCategoryDto();
                     dto.setCategoryId(catId);
                     dto.setCategoryName(deposit.getCategory().getName());
-                    dto.setTotalAmount(0);
+                    dto.setTotalAmount(0.0);
                     dto.setCount(0);
                     return dto;
                 });
@@ -294,13 +181,6 @@ public class ProfitLossReportService {
                 entry.setCount(entry.getCount() + 1);
             }
         }
-
         return new ArrayList<>(map.values());
     }
-
-    // ========== Null-safe helper ==========
-    private double safe(Double value) {
-        return value != null ? value : 0.0;
-    }
-
 }

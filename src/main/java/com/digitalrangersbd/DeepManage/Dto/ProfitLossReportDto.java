@@ -4,7 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-
 import java.time.LocalDate;
 import java.util.List;
 
@@ -13,30 +12,37 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ProfitLossReportDto {
-
-    // Filter period
+    // Date range
     private LocalDate startDate;
     private LocalDate endDate;
 
     // Revenue (Sales)
     private double totalRevenue;
-    private long totalSalesCount;
+    private int totalSalesCount;
+    private double averageSaleValue;
 
-    // Cost of Goods Sold (Purchases)
+    // COGS (Purchases)
     private double totalCogs;
-    private long totalPurchasesCount;
+    private int totalPurchasesCount;
+    private double averagePurchaseValue;
 
     // Gross Profit
     private double grossProfit;
     private double grossProfitMargin;
 
-    // Expenses
+    // Operating Expenses
     private double totalExpenses;
-    private long totalExpensesCount;
+    private int totalExpensesCount;
+    private double averageExpense;
 
-    // Deposits (Other Income)
+    // Operating Profit
+    private double operatingProfit;
+    private double operatingProfitMargin;
+
+    // Other Income (Deposits)
     private double totalDeposits;
-    private long totalDepositsCount;
+    private int totalDepositsCount;
+    private double averageDeposit;
 
     // Net Profit
     private double netProfit;
@@ -45,5 +51,4 @@ public class ProfitLossReportDto {
     // Breakdowns
     private List<ProfitLossExpenseCategoryDto> expenseBreakdown;
     private List<ProfitLossDepositCategoryDto> depositBreakdown;
-
 }
