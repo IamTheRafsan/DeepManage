@@ -5,6 +5,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.util.List;
+import java.util.Map;
 
 @Setter
 @Getter
@@ -22,5 +23,6 @@ public class UserResponseDto {
     private String city;
     private String address;
     private List<String> roles;
+    private List<Map<String, String>> roleDetails;
 
 }

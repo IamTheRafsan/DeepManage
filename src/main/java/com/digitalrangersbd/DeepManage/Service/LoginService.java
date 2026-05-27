@@ -12,7 +12,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
+
 
 @Service
 public class LoginService {
@@ -39,6 +42,17 @@ public class LoginService {
 
             String token = jwtService.generateToken(user.getEmail(), user.getUser_id());
 
+            List<String> roleNames = user.getRole().stream()
+                    .map(r -> r.getName())
+                    .collect(Collectors.toList());
+
+            List<Map<String, String>> roleDetails = user.getRole().stream()
+                    .map(r -> Map.of(
+                            "id", r.getRole_id(),
+                            "name", r.getName()
+                    ))
+                    .collect(Collectors.toList());
+
             UserResponseDto safeUser = new UserResponseDto(
                     user.getUser_id(),
                     user.getFirstName(),
@@ -49,9 +63,8 @@ public class LoginService {
                     user.getCountry(),
                     user.getCity(),
                     user.getAddress(),
-                    user.getRole().stream()
-                            .map(r -> r.getName())
-                            .collect(Collectors.toList())
+                    roleNames,      // Old field - role names
+                    roleDetails     // New field - role details with IDs
             );
 
             return new LoginResponseDto(token, safeUser);
