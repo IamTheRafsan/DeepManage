@@ -1,10 +1,7 @@
 package com.digitalrangersbd.DeepManage.Service;
 
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
-import com.digitalrangersbd.DeepManage.Dto.UserDataResponseDto;
-import com.digitalrangersbd.DeepManage.Dto.UserDto;
-import com.digitalrangersbd.DeepManage.Dto.UserResponseDto;
-import com.digitalrangersbd.DeepManage.Dto.UserUpdateDto;
+import com.digitalrangersbd.DeepManage.Dto.*;
 import com.digitalrangersbd.DeepManage.Entity.Outlet;
 import com.digitalrangersbd.DeepManage.Entity.Role;
 import com.digitalrangersbd.DeepManage.Entity.User;
@@ -292,5 +289,39 @@ public class UserService {
                 })
                 .orElseThrow(() -> new RuntimeException("User not found with id " + id));
 
+    }
+
+    // Change password for logged-in user
+    public void changePassword(String userId, ChangePasswordDto dto) {
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (!passwordEncoder.matches(dto.getCurrentPassword(), user.getPassword())) {
+            throw new RuntimeException("Current password is incorrect");
+        }
+
+        if (!dto.getNewPassword().equals(dto.getConfirmPassword())) {
+            throw new RuntimeException("New password and confirm password do not match");
+        }
+
+        if (passwordEncoder.matches(dto.getNewPassword(), user.getPassword())) {
+            throw new RuntimeException("New password cannot be the same as current password");
+        }
+
+        if (dto.getNewPassword().length() < 6) {
+            throw new RuntimeException("Password must be at least 6 characters long");
+        }
+
+        // Encode and set new password
+        String encodedPassword = passwordEncoder.encode(dto.getNewPassword());
+        user.setPassword(encodedPassword);
+
+        // Update metadata
+        user.setUpdated_date(LocalDate.now());
+        user.setUpdated_time(LocalTime.now());
+        user.setUpdated_by_id(userId);
+
+        userRepository.save(user);
     }
 }

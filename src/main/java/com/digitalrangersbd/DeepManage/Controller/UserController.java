@@ -1,10 +1,12 @@
 package com.digitalrangersbd.DeepManage.Controller;
 
+import com.digitalrangersbd.DeepManage.Dto.ChangePasswordDto;
 import com.digitalrangersbd.DeepManage.Dto.UserDataResponseDto;
 import com.digitalrangersbd.DeepManage.Dto.UserDto;
 import com.digitalrangersbd.DeepManage.Dto.UserUpdateDto;
 import com.digitalrangersbd.DeepManage.Entity.Role;
 import com.digitalrangersbd.DeepManage.Entity.User;
+import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 @RestController()
 @RequestMapping("/user")
@@ -100,6 +103,18 @@ public class UserController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         } catch (RuntimeException e) {
             return ResponseEntity.notFound().build();
+        }
+    }
+
+    //Change Password for logged in user
+    @PutMapping("/change-password")
+    public ResponseEntity<?> changePassword(@RequestBody ChangePasswordDto dto) {
+        try {
+            String userId = UserContext.getUserId();
+            userService.changePassword(userId, dto);
+            return ResponseEntity.ok(Map.of("message", "Password changed successfully"));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
     }
 }
