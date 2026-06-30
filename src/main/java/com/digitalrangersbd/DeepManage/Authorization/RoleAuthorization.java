@@ -8,9 +8,11 @@ import com.digitalrangersbd.DeepManage.Repository.UserRepository;
 import jakarta.servlet.ServletOutputStream;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 
 @Service
+@Transactional
 public class RoleAuthorization {
 
     @Autowired
