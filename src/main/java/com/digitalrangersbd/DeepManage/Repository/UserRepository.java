@@ -29,7 +29,7 @@ public interface UserRepository extends JpaRepository<User, String> {
     @Query("SELECT u FROM User u " +
             "LEFT JOIN FETCH u.role r " +
             "LEFT JOIN FETCH r.permission " +
-            "WHERE u.userId = :userId")
+            "WHERE u.user_id = :userId")
     Optional<User> findByIdWithPermissions(@Param("userId") String userId);
 
 }
