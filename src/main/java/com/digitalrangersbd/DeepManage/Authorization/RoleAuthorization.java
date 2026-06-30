@@ -27,11 +27,13 @@ public class RoleAuthorization {
     //Look for permission in the database
     public boolean hasPermission(String userId, Permission permissionToCheck) {
         try {
-            return userRepository.findById(userId)
-                    .map(user -> user.getRole().stream()
-                            .anyMatch(role -> role.getPermission().contains(permissionToCheck))
-                    )
-                    .orElse(false);
+            // Use the correct method name: findByIdWithPermissions
+            User user = userRepository.findByIdWithPermissions(userId)
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+
+            // Now roles are loaded properly
+            return user.getRole().stream()
+                    .anyMatch(role -> role.getPermission().contains(permissionToCheck));
         } catch (Exception e) {
             System.err.println("Error checking permission: " + e.getMessage());
             return false;

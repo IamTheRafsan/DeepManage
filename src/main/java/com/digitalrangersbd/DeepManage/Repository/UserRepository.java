@@ -4,6 +4,8 @@ import com.digitalrangersbd.DeepManage.Entity.User;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.validation.constraints.Email;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -23,5 +25,11 @@ public interface UserRepository extends JpaRepository<User, String> {
     Optional<User> findByMobile(Integer mobile);
 
     List<User> findByDeletedFalse();
+
+    @Query("SELECT u FROM User u " +
+            "LEFT JOIN FETCH u.role r " +
+            "LEFT JOIN FETCH r.permission " +
+            "WHERE u.userId = :userId")
+    Optional<User> findByIdWithPermissions(@Param("userId") String userId);
 
 }
