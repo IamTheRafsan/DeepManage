@@ -20,6 +20,7 @@ import java.util.Map;
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@Transactional
 public class AuditLogService {
 
     private final AuditLogRepository auditLogRepository;

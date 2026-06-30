@@ -20,6 +20,7 @@ import java.util.UUID;
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@Transactional
 public class StockManagementService {
 
     private final StockLedgerRepository stockLedgerRepository;

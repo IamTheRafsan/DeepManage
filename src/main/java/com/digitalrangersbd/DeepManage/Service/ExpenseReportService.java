@@ -7,11 +7,13 @@ import com.digitalrangersbd.DeepManage.Enum.PaymentStatus;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.ExpenseRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
 
 @Service
+@Transactional
 public class ExpenseReportService {
 
     private final ExpenseRepository expenseRepository;

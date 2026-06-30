@@ -6,11 +6,13 @@ import com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.SaleRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
 
 @Service
+@Transactional
 public class CustomerSaleReportService {
 
     private final SaleRepository saleRepository;

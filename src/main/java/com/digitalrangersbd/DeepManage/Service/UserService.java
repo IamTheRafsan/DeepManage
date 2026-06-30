@@ -15,6 +15,7 @@ import jdk.dynalink.linker.LinkerServices;
 import org.springframework.expression.spel.ast.OpAnd;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.swing.text.html.Option;
 import java.time.LocalDate;
@@ -25,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 
 @Service
+@Transactional
 public class UserService {
 
     private final UserRepository userRepository;

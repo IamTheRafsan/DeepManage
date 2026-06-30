@@ -10,12 +10,14 @@ import com.digitalrangersbd.DeepManage.Entity.PurchaseItem;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.PurchaseRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 @Service
+@Transactional
 public class PurchaseReportService {
 
     private final PurchaseRepository purchaseRepository;

@@ -11,12 +11,14 @@ import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.SaleRepository;
 import com.digitalrangersbd.DeepManage.Repository.SaleReturnRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
 @Service
+@Transactional
 public class SaleReportService {
 
     private final SaleRepository saleRepository;
