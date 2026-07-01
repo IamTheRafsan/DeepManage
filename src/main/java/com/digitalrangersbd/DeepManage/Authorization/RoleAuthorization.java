@@ -25,6 +25,7 @@ public class RoleAuthorization {
     }
 
     //Look for permission in the database
+    @Transactional
     public boolean hasPermission(String userId, Permission permissionToCheck) {
         try {
             // Use the correct method name: findByIdWithPermissions
