@@ -5,6 +5,7 @@ import com.digitalrangersbd.DeepManage.Repository.UserRepository;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.security.Key;
 import java.util.Date;
@@ -44,6 +45,7 @@ public class JwtService {
                 .getBody();
     }
 
+    @Transactional(readOnly = true)
     public boolean isTokenValid(String token) {
         try {
             Jwts.parserBuilder()
