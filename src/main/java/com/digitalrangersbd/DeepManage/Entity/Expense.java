@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Entity;
 
+import java.math.BigDecimal;
+
 import com.digitalrangersbd.DeepManage.Enum.PaymentStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -16,7 +18,7 @@ import java.time.LocalTime;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-public class Expense {
+public class Expense extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -25,7 +27,7 @@ public class Expense {
     private String name;
 
     @Column()
-    private Double amount;
+    private BigDecimal amount;
 
     @Column(columnDefinition = "TEXT")
     private String description;
@@ -58,31 +60,27 @@ public class Expense {
 //    @JoinColumn(name = "user_id")
 //    private User userId;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDate created_date;
+    
 
-    @Column(nullable = false, updatable = false)
-    private LocalTime created_time;
+    
 
-    private String created_by_id;
+    
 
-    @Column(nullable = false)
-    private LocalDate updated_date;
+    
 
-    @Column(nullable = false)
-    private LocalTime updated_time;
+    
 
-    private String updated_by_id;
+    
 
-    private boolean deleted = false;
+    
 
-    private String deletedById;
+    
 
-    private String deletedByName;
+    
 
-    private LocalDate deletedDate;
+    
 
-    private LocalTime deletedTime;
+    
 
 
 }

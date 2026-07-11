@@ -19,7 +19,7 @@ import java.util.List;
 @Getter
 @AllArgsConstructor
 @NoArgsConstructor
-public class StockAdjustment {
+public class StockAdjustment extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -50,19 +50,9 @@ public class StockAdjustment {
     @Enumerated(EnumType.STRING)
     private StockAdjustmentStatus adjustmentType;
 
-    private boolean deleted = false;
+    
 
-    @Column(updatable = false)
-    private LocalDate createdDate;
 
-    @Column(updatable = false)
-    private LocalTime createdTime;
-
-    @Column
-    private LocalDate updatedDate;
-
-    @Column
-    private LocalTime updatedTime;
 
 
 }

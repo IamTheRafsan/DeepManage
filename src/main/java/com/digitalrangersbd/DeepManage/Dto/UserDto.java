@@ -45,7 +45,7 @@ public class UserDto {
     @NotNull
     private Gender gender;
 
-    private Integer mobile;
+    private String mobile;
 
     private String country;
 

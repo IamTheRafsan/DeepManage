@@ -73,10 +73,10 @@ public class StockAdjustmentService {
             }
 
 
-            stockAdjustment.setCreatedDate(LocalDate.now());
-            stockAdjustment.setCreatedTime(LocalTime.now());
-            stockAdjustment.setUpdatedDate(LocalDate.now());
-            stockAdjustment.setUpdatedTime(LocalTime.now());
+            stockAdjustment.setCreated_date(LocalDate.now());
+            stockAdjustment.setCreated_time(LocalTime.now());
+            stockAdjustment.setUpdated_date(LocalDate.now());
+            stockAdjustment.setUpdated_time(LocalTime.now());
 
             List<StockAdjustItem> stockAdjustItems =  dto.getStockItems();
             if(stockAdjustItems != null && !stockAdjustItems.isEmpty()){
@@ -150,8 +150,8 @@ public class StockAdjustmentService {
                             stockAdjustment.setAdjustedBy(user);
                         }
 
-                        stockAdjustment.setUpdatedDate(LocalDate.now());
-                        stockAdjustment.setUpdatedTime(LocalTime.now());
+                        stockAdjustment.setUpdated_date(LocalDate.now());
+                        stockAdjustment.setUpdated_time(LocalTime.now());
 
                         if(dto.getStockItems() != null){
                             stockAdjustment.getStockItems().clear();

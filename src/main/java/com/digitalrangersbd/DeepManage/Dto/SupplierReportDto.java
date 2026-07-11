@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
+import java.math.BigDecimal;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -10,7 +12,6 @@ import java.time.LocalDate;
 @Setter
 @Getter
 @NoArgsConstructor
-@AllArgsConstructor
 public class SupplierReportDto {
 
     private Long purchaseId;
@@ -23,8 +24,22 @@ public class SupplierReportDto {
     private Long productId;
     private String productName;
 
-    private Double price;
-    private Float quantity;
-    private Double subTotal;
+    private BigDecimal price;
+    private BigDecimal quantity;
+    private BigDecimal subTotal;
 
+    public SupplierReportDto(Long purchaseId, String reference, LocalDate purchaseDate, String supplierId, 
+                             String supplierName, Long productId, String productName, BigDecimal price, 
+                             BigDecimal quantity, BigDecimal subTotal) {
+        this.purchaseId = purchaseId;
+        this.reference = reference;
+        this.purchaseDate = purchaseDate;
+        this.supplierId = supplierId;
+        this.supplierName = supplierName;
+        this.productId = productId;
+        this.productName = productName;
+        this.price = price;
+        this.quantity = quantity;
+        this.subTotal = subTotal;
+    }
 }

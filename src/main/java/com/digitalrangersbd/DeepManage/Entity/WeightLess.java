@@ -18,7 +18,7 @@ import java.util.List;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-public class WeightLess {
+public class WeightLess extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,26 +38,22 @@ public class WeightLess {
 
     private String reason;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDate created_date;
+    
 
-    @Column(nullable = false, updatable = false)
-    private LocalTime created_time;
+    
 
-    @Column(nullable = false)
-    private LocalDate updated_date;
+    
 
-    @Column(nullable = false)
-    private LocalTime updated_time;
+    
 
-    private boolean deleted = false;
+    
 
-    private String deletedById;
+    
 
-    private String deletedByName;
+    
 
-    private LocalDate deletedDate;
+    
 
-    private LocalTime deletedTime;
+    
 
 }

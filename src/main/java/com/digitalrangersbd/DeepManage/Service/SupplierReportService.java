@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Service;
 
+import java.math.BigDecimal;
+
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.SupplierReportDetailsDto;
 import com.digitalrangersbd.DeepManage.Dto.SupplierReportSummaryDto;
@@ -93,9 +95,9 @@ public class SupplierReportService {
                     currentProductName = item.getProduct().getName();
                 }
 
-                double price = item.getPrice();
+                BigDecimal price = item.getPrice();
                 double quantity = item.getQuantity();
-                double subTotal = price * quantity;
+                BigDecimal subTotal = price.multiply(BigDecimal.valueOf(quantity));
 
                 SupplierReportSummaryDto existing = findExistingSummary(
                         summary,
@@ -110,21 +112,21 @@ public class SupplierReportService {
                     dto.setSupplierName(currentSupplierName);
                     dto.setProductId(currentProductId);
                     dto.setProductName(currentProductName);
-                    dto.setTotalQuantity(quantity);
+                    dto.setTotalQuantity(BigDecimal.valueOf(quantity));
                     dto.setTotalAmount(subTotal);
 
                     summary.add(dto);
                 } else {
-                    double oldQuantity = existing.getTotalQuantity() != null
+                    BigDecimal oldQuantity = existing.getTotalQuantity() != null
                             ? existing.getTotalQuantity()
-                            : 0.0;
+                            : BigDecimal.ZERO;
 
-                    double oldAmount = existing.getTotalAmount() != null
+                    BigDecimal oldAmount = existing.getTotalAmount() != null
                             ? existing.getTotalAmount()
-                            : 0.0;
+                            : BigDecimal.ZERO;
 
-                    existing.setTotalQuantity(oldQuantity + quantity);
-                    existing.setTotalAmount(oldAmount + subTotal);
+                    existing.setTotalQuantity(oldQuantity.add(BigDecimal.valueOf(quantity)));
+                    existing.setTotalAmount(oldAmount.add(subTotal));
                 }
             }
         }
@@ -186,12 +188,12 @@ public class SupplierReportService {
                     dto.setProductName(item.getProduct().getName());
                 }
 
-                double price = item.getPrice();
+                BigDecimal price = item.getPrice();
                 double quantity = item.getQuantity();
-                double subTotal = price * quantity;
+                BigDecimal subTotal = price.multiply(BigDecimal.valueOf(quantity));
 
                 dto.setPrice(price);
-                dto.setQuantity(quantity);
+                dto.setQuantity(BigDecimal.valueOf(quantity));
                 dto.setSubTotal(subTotal);
 
                 details.add(dto);

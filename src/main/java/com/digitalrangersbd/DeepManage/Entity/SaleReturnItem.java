@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Entity;
 
+import java.math.BigDecimal;
+
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
 import lombok.*;
@@ -10,7 +12,7 @@ import lombok.*;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-public class SaleReturnItem {
+public class SaleReturnItem extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -29,7 +31,7 @@ public class SaleReturnItem {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    private double price;
+    private BigDecimal price;
 
     private float quantity;
 }

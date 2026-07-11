@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
+import java.math.BigDecimal;
+
 import com.digitalrangersbd.DeepManage.Entity.Expense;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -15,15 +17,15 @@ import java.util.List;
 public class ExpenseReportDto {
 
     private long totalExpenses;
-    private double totalAmount;
+    private BigDecimal totalAmount;
 
     private double averageExpense;
     private double highestExpense;
     private double lowestExpense;
 
-    private double paidAmount;
+    private BigDecimal paidAmount;
     private double unpaidAmount;
-    private double dueAmount;
+    private BigDecimal dueAmount;
 
     private List<Expense> expenses;
 

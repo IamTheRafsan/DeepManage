@@ -22,7 +22,7 @@ import java.util.Set;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-public class Outlet {
+public class Outlet extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -34,7 +34,7 @@ public class Outlet {
     private String email;
 
     @Column(nullable = false)
-    private Number mobile;
+    private String mobile;
 
     @Column()
     private String country;
@@ -72,30 +72,26 @@ public class Outlet {
     @OneToMany(mappedBy = "outlet", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<StockAdjustment> stockAdjustment = new ArrayList<>();
 
-    @Column(nullable = false, updatable = false)
-    private LocalDate created_date;
+    
 
-    @Column(nullable = false, updatable = false)
-    private LocalTime created_time;
+    
 
-    private String created_by_id;
+    
 
-    @Column
-    private LocalDate updated_date;
+    
 
-    @Column
-    private LocalTime updated_time;
+    
 
-    private String updated_by_id;
+    
 
-    private boolean deleted = false;
+    
 
-    private String deletedById;
+    
 
-    private String deletedByName;
+    
 
-    private LocalDate deletedDate;
+    
 
-    private LocalTime deletedTime;
+    
 
 }

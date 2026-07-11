@@ -18,7 +18,7 @@ import java.util.List;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-public class Category {
+public class Category extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -33,30 +33,26 @@ public class Category {
     @OneToMany(mappedBy = "category", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private List<Product> product = new ArrayList<>();
 
-    @Column(nullable = false, updatable = false)
-    private LocalDate created_date;
+    
 
-    @Column(nullable = false, updatable = false)
-    private LocalTime created_time;
+    
 
-    private String created_by_id;
+    
 
-    @Column(nullable = false)
-    private LocalDate updated_date;
+    
 
-    @Column(nullable = false)
-    private LocalTime updated_time;
+    
 
-    private String updated_by_id;
+    
 
-    private boolean deleted = false;
+    
 
-    private String deletedById;
+    
 
-    private String deletedByName;
+    
 
-    private LocalDate deletedDate;
+    
 
-    private LocalTime deletedTime;
+    
 
 }

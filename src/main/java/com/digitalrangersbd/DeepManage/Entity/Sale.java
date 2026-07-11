@@ -1,7 +1,9 @@
 package com.digitalrangersbd.DeepManage.Entity;
 
+import java.math.BigDecimal;
+
+import com.digitalrangersbd.DeepManage.Enum.PaymentStatus;
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import jakarta.annotation.Generated;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -19,7 +21,7 @@ import java.util.List;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-public class Sale {
+public class Sale extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -50,32 +52,40 @@ public class Sale {
     @OneToMany(mappedBy = "sale", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SaleItem> saleItem = new ArrayList<>();
 
-    private double totalAmount;
+    private BigDecimal totalAmount;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDate created_date;
+    @Enumerated(EnumType.STRING)
+    private PaymentStatus paymentStatus = PaymentStatus.PAID;
 
-    @Column(nullable = false, updatable = false)
-    private LocalTime created_time;
+    private BigDecimal paidAmount;
 
-    private String created_by_id;
+    
 
-    @Column(nullable = false)
-    private LocalDate updated_date;
+    
 
-    @Column(nullable = false)
-    private LocalTime updated_time;
+    
 
-    private String updated_by_id;
+    
 
-    private boolean deleted = false;
+    
 
-    private String deletedById;
+    
 
-    private String deletedByName;
+    
 
-    private LocalDate deletedDate;
+    
 
-    private LocalTime deletedTime;
+    
+
+    
+
+    
+
+    private BigDecimal totalDiscountPercent;
+    private BigDecimal totalDiscountAmount;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "coupon_id")
+    private Coupon coupon;
 
 }

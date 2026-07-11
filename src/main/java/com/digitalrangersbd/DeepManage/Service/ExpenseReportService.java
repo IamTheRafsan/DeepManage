@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Service;
 
+import java.math.BigDecimal;
+
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.ExpenseReportDto;
 import com.digitalrangersbd.DeepManage.Entity.Expense;
@@ -71,33 +73,33 @@ public class ExpenseReportService {
         report.setExpenses(expenses);
 
         if (expenses.isEmpty()) {
-            report.setTotalAmount(0);
+            report.setTotalAmount(BigDecimal.ZERO);
             report.setAverageExpense(0);
             report.setHighestExpense(0);
             report.setLowestExpense(0);
-            report.setPaidAmount(0);
+            report.setPaidAmount(BigDecimal.ZERO);
             report.setUnpaidAmount(0);
-            report.setDueAmount(0);
+            report.setDueAmount(BigDecimal.ZERO);
             return report;
         }
 
-        double totalAmount = 0;
-        double paidAmount = 0;
-        double unpaidAmount = 0;
-        double dueAmount = 0;
-        double highestExpense = Double.MIN_VALUE;
-        double lowestExpense = Double.MAX_VALUE;
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        BigDecimal paidAmount = BigDecimal.ZERO;
+        BigDecimal unpaidAmount = BigDecimal.ZERO;
+        BigDecimal dueAmount = BigDecimal.ZERO;
+        BigDecimal highestExpense = BigDecimal.valueOf(Double.MIN_VALUE);
+        BigDecimal lowestExpense = BigDecimal.valueOf(Double.MAX_VALUE);
 
         for (Expense expense : expenses) {
             if (expense.getAmount() != null) {
-                double amount = expense.getAmount();
-                totalAmount += amount;
+                BigDecimal amount = expense.getAmount();
+                totalAmount = totalAmount.add(amount);
 
                 // Track highest and lowest
-                if (amount > highestExpense) {
+                if (amount.compareTo(highestExpense) > 0) {
                     highestExpense = amount;
                 }
-                if (amount < lowestExpense) {
+                if (amount.compareTo(lowestExpense) < 0) {
                     lowestExpense = amount;
                 }
 
@@ -105,13 +107,13 @@ public class ExpenseReportService {
                 if (expense.getStatus() != null) {
                     switch (expense.getStatus()) {
                         case PAID:
-                            paidAmount += amount;
+                            paidAmount = paidAmount.add(amount);
                             break;
                         case UNPAID:
-                            unpaidAmount += amount;
+                            unpaidAmount = unpaidAmount.add(amount);
                             break;
                         case DUE:
-                            dueAmount += amount;
+                            dueAmount = dueAmount.add(amount);
                             break;
                     }
                 }
@@ -121,11 +123,11 @@ public class ExpenseReportService {
         // Set calculated values
         report.setTotalAmount(totalAmount);
         report.setPaidAmount(paidAmount);
-        report.setUnpaidAmount(unpaidAmount);
+        report.setUnpaidAmount(unpaidAmount.doubleValue());
         report.setDueAmount(dueAmount);
-        report.setHighestExpense(highestExpense);
-        report.setLowestExpense(lowestExpense);
-        report.setAverageExpense(totalAmount / expenses.size());
+        report.setHighestExpense(highestExpense.doubleValue());
+        report.setLowestExpense(lowestExpense.doubleValue());
+        report.setAverageExpense(totalAmount.divide(BigDecimal.valueOf(expenses.size()), 2, java.math.RoundingMode.HALF_UP).doubleValue());
 
         return report;
     }

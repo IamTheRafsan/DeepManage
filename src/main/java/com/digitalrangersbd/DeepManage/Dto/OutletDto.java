@@ -30,7 +30,7 @@ public class OutletDto {
     private String email;
 
     //@NotNull
-    private Number mobile;
+    private String mobile;
 
     private String country;
 

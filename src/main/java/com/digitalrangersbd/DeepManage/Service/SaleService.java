@@ -1,19 +1,30 @@
 package com.digitalrangersbd.DeepManage.Service;
 
+import java.math.BigDecimal;
+
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.SaleDto;
 import com.digitalrangersbd.DeepManage.Dto.SaleUpdateDto;
 import com.digitalrangersbd.DeepManage.Entity.*;
+import com.digitalrangersbd.DeepManage.Enum.PaymentStatus;
+import com.digitalrangersbd.DeepManage.Enum.StockTransactionType;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.*;
+import com.digitalrangersbd.DeepManage.Util.LineItemCalculator;
+import com.digitalrangersbd.DeepManage.Util.PaymentStatusResolver;
+import com.digitalrangersbd.DeepManage.Util.StockMovementHelper;
 import org.springframework.stereotype.Service;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
+@Slf4j
 @Service
 @Transactional
 public class SaleService {
@@ -24,208 +35,250 @@ public class SaleService {
     private final UserRepository userRepository;
     private final OutletRepository outletRepository;
     private final PaymentTypeRepository paymentTypeRepository;
+    private final StockManagementService stockManagementService;
 
-    public SaleService(SaleRepository saleRepository, RoleAuthorization roleAuthorization, ProductRepository productRepository, UserRepository userRepository, OutletRepository outletRepository, PaymentTypeRepository paymentTypeRepository) {
+    public SaleService(SaleRepository saleRepository,
+                       RoleAuthorization roleAuthorization,
+                       ProductRepository productRepository,
+                       UserRepository userRepository,
+                       OutletRepository outletRepository,
+                       PaymentTypeRepository paymentTypeRepository,
+                       StockManagementService stockManagementService) {
         this.saleRepository = saleRepository;
         this.roleAuthorization = roleAuthorization;
         this.productRepository = productRepository;
         this.userRepository = userRepository;
         this.outletRepository = outletRepository;
         this.paymentTypeRepository = paymentTypeRepository;
+        this.stockManagementService = stockManagementService;
     }
-    
-    //Create new sale
-    public Sale createSale(SaleDto dto){
 
+    public Sale createSale(SaleDto dto) {
         String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasCreateSalePermission(userId)){
+        if (!roleAuthorization.hasCreateSalePermission(userId)) {
             throw new SecurityException("User does not have permission to create sale.");
         }
-        else{
-            Sale sale = new Sale();
 
-            sale.setReference(dto.getReference());
-            sale.setSaleDate(dto.getSaleDate());
-
-            sale.setCreated_date(LocalDate.now());
-            sale.setCreated_time(LocalTime.now());
-            sale.setUpdated_date(LocalDate.now());
-            sale.setUpdated_time(LocalTime.now());
-            sale.setCreated_by_id(userId);
-
-            if(dto.getCustomer() != null){
-                User customer = userRepository.findById(dto.getCustomer())
-                        .orElseThrow(() -> new RuntimeException("User not found"));
-                sale.setCustomer(customer);
-            }
-
-            if(dto.getSoldBy() != null){
-                User soldBy = userRepository.findById(dto.getSoldBy())
-                        .orElseThrow(() -> new RuntimeException("User not found"));
-                sale.setSoldBy(soldBy);
-            }
-
-            if(dto.getOutlet() != null){
-                Outlet outlet = outletRepository.findById(dto.getOutlet())
-                        .orElseThrow(() -> new RuntimeException("Outlet not found"));
-                sale.setOutlet(outlet);
-            }
-
-            if(dto.getPaymentType() != null){
-                PaymentType paymentType = paymentTypeRepository.findById(dto.getPaymentType())
-                        .orElseThrow(() -> new RuntimeException("Payment type not found"));
-                sale.setPaymentType(paymentType);
-            }
-
-            List<SaleItem> saleItem = dto.getSaleItem();
-            if(saleItem != null && !saleItem.isEmpty()){
-
-                for(SaleItem item: saleItem ){
-                    item.setSale(sale);
-
-                    sale.getSaleItem().add(item);
-
-                }
-            }
-
-            double totalAmount = 0f;
-
-            for (SaleItem item : sale.getSaleItem()) {
-                item.setSale(sale);
-
-                double itemTotal = item.getPrice() * item.getQuantity();
-                item.setItemTotal(itemTotal);
-
-                totalAmount += itemTotal;
-            }
-
-            sale.setTotalAmount(totalAmount);
-
-            return saleRepository.save(sale);
-
+        if (dto.getOutlet() == null) {
+            throw new RuntimeException("Outlet is required for stock deduction.");
         }
+
+        Sale sale = new Sale();
+        sale.setReference(dto.getReference());
+        sale.setSaleDate(dto.getSaleDate());
+        sale.setCreated_date(LocalDate.now());
+        sale.setCreated_time(LocalTime.now());
+        sale.setUpdated_date(LocalDate.now());
+        sale.setUpdated_time(LocalTime.now());
+        sale.setCreated_by_id(userId);
+
+        if (dto.getCustomer() != null) {
+            User customer = userRepository.findById(dto.getCustomer())
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            sale.setCustomer(customer);
+        }
+
+        if (dto.getSoldBy() != null) {
+            User soldBy = userRepository.findById(dto.getSoldBy())
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            sale.setSoldBy(soldBy);
+        }
+
+        Outlet outlet = outletRepository.findById(dto.getOutlet())
+                .orElseThrow(() -> new RuntimeException("Outlet not found"));
+        sale.setOutlet(outlet);
+
+        if (dto.getPaymentType() != null) {
+            PaymentType paymentType = paymentTypeRepository.findById(dto.getPaymentType())
+                    .orElseThrow(() -> new RuntimeException("Payment type not found"));
+            sale.setPaymentType(paymentType);
+        }
+
+        List<SaleItem> saleItems = dto.getSaleItem();
+        if (saleItems == null || saleItems.isEmpty()) {
+            throw new RuntimeException("Sale items are required.");
+        }
+
+        for (SaleItem item : saleItems) {
+            if (item.getProduct() == null || item.getProduct().getId() == null) {
+                throw new RuntimeException("Product is required for each sale item.");
+            }
+            Product product = productRepository.findById(item.getProduct().getId())
+                    .orElseThrow(() -> new RuntimeException("Product not found"));
+            item.setProduct(product);
+            item.setSale(sale);
+            calculateItemTotal(item);
+            sale.getSaleItem().add(item);
+        }
+
+        BigDecimal totalAmount = sale.getSaleItem().stream().map(SaleItem::getItemTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        sale.setTotalAmount(totalAmount);
+
+        BigDecimal paidAmount = dto.getPaidAmount() != null ? dto.getPaidAmount() : totalAmount;
+        sale.setPaidAmount(paidAmount);
+        sale.setPaymentStatus(PaymentStatusResolver.resolve(totalAmount, paidAmount, dto.getPaymentStatus()));
+
+        Sale savedSale = saleRepository.save(sale);
+        recordSaleStockMovements(savedSale, "CREATE");
+
+        return savedSale;
     }
 
-    //View sale data
-    public List<Sale> getAllSale(){
-
+    public Page<Sale> getAllSale(Pageable pageable) {
         String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasViewSalePermission(userId)){
+        if (!roleAuthorization.hasViewSalePermission(userId)) {
             throw new SecurityException("User does not have the permission to view sale");
         }
-        else{
-            return saleRepository.findByDeletedFalse();
-        }
+        return saleRepository.findByDeletedFalse(pageable);
     }
 
-    //View sale by id
-    public Optional<Sale> getSaleById(Long id){
-
+    public Optional<Sale> getSaleById(Long id) {
         String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasViewSalePermission(userId)){
+        if (!roleAuthorization.hasViewSalePermission(userId)) {
             throw new SecurityException("User does not have the permission to view sale.");
         }
-        else{
-            return saleRepository.findById(id);
-        }
+        return saleRepository.findById(id);
     }
 
-    //Update sale
-    public Sale updateSale(Long id, SaleUpdateDto dto){
-
+    public Sale updateSale(Long id, SaleUpdateDto dto) {
         String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasUpdateSalePermission(userId)){
+        if (!roleAuthorization.hasUpdateSalePermission(userId)) {
             throw new SecurityException("User does not have the permission to update sale");
         }
-        else{
 
-            return saleRepository.findById(id)
-                    .map(sale -> {
-                        if(dto.getReference() != null) sale.setReference(dto.getReference());
-                        if(dto.getSaleDate() != null) sale.setSaleDate(dto.getSaleDate());
-                        sale.setUpdated_date(LocalDate.now());
-                        sale.setUpdated_time(LocalTime.now());
-                        sale.setUpdated_by_id(userId);
+        Sale sale = saleRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Sale id not found" + id));
 
-                        if(dto.getCustomer() != null){
-                            User customer = userRepository.findById(dto.getCustomer())
-                                    .orElseThrow(() -> new RuntimeException("User not found"));
-                            sale.setCustomer(customer);
-                        }
-
-                        if(dto.getSoldBy() != null){
-                            User soldBy = userRepository.findById(dto.getSoldBy())
-                                    .orElseThrow(() -> new RuntimeException("User not found"));
-                            sale.setSoldBy(soldBy);
-                        }
-
-                        if(dto.getOutlet() != null){
-                            Outlet outlet = outletRepository.findById(dto.getOutlet())
-                                    .orElseThrow(() -> new RuntimeException("Outlet not found"));
-                            sale.setOutlet(outlet);
-                        }
-
-                        if(dto.getPaymentType() != null){
-                            PaymentType paymentType = paymentTypeRepository.findById(dto.getPaymentType())
-                                    .orElseThrow(() -> new RuntimeException("Payment type not found"));
-                            sale.setPaymentType(paymentType);
-                        }
-
-                        if(dto.getSaleItem() != null){
-                            sale.getSaleItem().clear();
-
-                            for(SaleItem item: dto.getSaleItem()){
-                                Product product = productRepository.findById(item.getProduct().getId())
-                                        .orElseThrow(() -> new RuntimeException("Product with ID " + item.getProduct().getId() + " not found."));
-
-                                item.setSale(sale);
-                                item.setProduct(product);
-                                sale.getSaleItem().add(item);
-                            }
-                        }
-
-                        double totalAmount = 0f;
-
-                        for (SaleItem item : sale.getSaleItem()) {
-                            item.setSale(sale);
-
-                            double itemTotal = item.getPrice() * item.getQuantity();
-                            item.setItemTotal(itemTotal);
-
-                            totalAmount += itemTotal;
-                        }
-
-                        sale.setTotalAmount(totalAmount);
-
-                        return saleRepository.save(sale);
-
-                    })
-                    .orElseThrow(() -> new RuntimeException("Sale id not found"+id ));
+        if (sale.isDeleted()) {
+            throw new RuntimeException("Cannot update a deleted sale.");
         }
 
+        reverseSaleStockMovements(sale, "UPDATE-REVERSE");
+
+        if (dto.getReference() != null) sale.setReference(dto.getReference());
+        if (dto.getSaleDate() != null) sale.setSaleDate(dto.getSaleDate());
+        sale.setUpdated_date(LocalDate.now());
+        sale.setUpdated_time(LocalTime.now());
+        sale.setUpdated_by_id(userId);
+
+        if (dto.getCustomer() != null) {
+            User customer = userRepository.findById(dto.getCustomer())
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            sale.setCustomer(customer);
+        }
+
+        if (dto.getSoldBy() != null) {
+            User soldBy = userRepository.findById(dto.getSoldBy())
+                    .orElseThrow(() -> new RuntimeException("User not found"));
+            sale.setSoldBy(soldBy);
+        }
+
+        if (dto.getOutlet() != null) {
+            Outlet outlet = outletRepository.findById(dto.getOutlet())
+                    .orElseThrow(() -> new RuntimeException("Outlet not found"));
+            sale.setOutlet(outlet);
+        }
+
+        if (dto.getPaymentType() != null) {
+            PaymentType paymentType = paymentTypeRepository.findById(dto.getPaymentType())
+                    .orElseThrow(() -> new RuntimeException("Payment type not found"));
+            sale.setPaymentType(paymentType);
+        }
+
+        if (dto.getSaleItem() != null) {
+            sale.getSaleItem().clear();
+            for (SaleItem item : dto.getSaleItem()) {
+                Product product = productRepository.findById(item.getProduct().getId())
+                        .orElseThrow(() -> new RuntimeException("Product with ID " + item.getProduct().getId() + " not found."));
+                item.setSale(sale);
+                item.setProduct(product);
+                calculateItemTotal(item);
+                sale.getSaleItem().add(item);
+            }
+        }
+
+        BigDecimal totalAmount = sale.getSaleItem().stream().map(SaleItem::getItemTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        sale.setTotalAmount(totalAmount);
+
+        if (dto.getPaidAmount() != null) {
+            sale.setPaidAmount(dto.getPaidAmount());
+        }
+        sale.setPaymentStatus(PaymentStatusResolver.resolve(
+                totalAmount, sale.getPaidAmount(), dto.getPaymentStatus() != null ? dto.getPaymentStatus() : sale.getPaymentStatus()
+        ));
+
+        Sale savedSale = saleRepository.save(sale);
+        recordSaleStockMovements(savedSale, "UPDATE");
+
+        return savedSale;
     }
 
-    //Delete Sale
-    public Sale deleteSale(Long id){
-
+    public Sale deleteSale(Long id) {
         String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasDeleteSalePermission(userId)){
+        if (!roleAuthorization.hasDeleteSalePermission(userId)) {
             throw new SecurityException("User do not have the permission to delete Sale");
         }
+
         return saleRepository.findById(id)
                 .map(sale -> {
+                    if (!sale.isDeleted()) {
+                        reverseSaleStockMovements(sale, "DELETE");
+                    }
                     sale.setDeleted(true);
                     sale.setDeletedById(userId);
                     sale.setDeletedDate(LocalDate.now());
                     sale.setDeletedTime(LocalTime.now());
-
                     return saleRepository.save(sale);
                 })
-                .orElseThrow(() -> new RuntimeException("User not found with id " + id));
-
-
+                .orElseThrow(() -> new RuntimeException("Sale not found with id " + id));
     }
 
+    private void calculateItemTotal(SaleItem item) {
+        BigDecimal itemTotal = LineItemCalculator.calculateItemTotal(
+                item.getPrice(), item.getQuantity(),
+                item.getDiscountPercent(), item.getDiscountAmount(),
+                item.getTaxPercent(), item.getTaxAmount()
+        );
+        item.setItemTotal(itemTotal);
+    }
 
+    private void recordSaleStockMovements(Sale sale, String suffix) {
+        if (sale.getOutlet() == null) {
+            throw new RuntimeException("Outlet is required for stock deduction.");
+        }
+        Long outletId = sale.getOutlet().getId();
+        for (SaleItem item : sale.getSaleItem()) {
+            StockMovementHelper.recordStockOut(
+                    stockManagementService,
+                    item.getProduct().getId(),
+                    null,
+                    outletId,
+                    StockMovementHelper.toBigDecimal(item.getQuantity()),
+                    StockTransactionType.SALE,
+                    sale.getReference(),
+                    "Sale",
+                    suffix + "-" + item.getProduct().getId()
+            );
+        }
+    }
+
+    private void reverseSaleStockMovements(Sale sale, String suffix) {
+        if (sale.getOutlet() == null) {
+            return;
+        }
+        Long outletId = sale.getOutlet().getId();
+        for (SaleItem item : sale.getSaleItem()) {
+            StockMovementHelper.reverseStockOut(
+                    stockManagementService,
+                    item.getProduct().getId(),
+                    null,
+                    outletId,
+                    StockMovementHelper.toBigDecimal(item.getQuantity()),
+                    StockTransactionType.SALE,
+                    sale.getReference(),
+                    "Sale reversal",
+                    suffix + "-" + item.getProduct().getId()
+            );
+        }
+    }
 }
-

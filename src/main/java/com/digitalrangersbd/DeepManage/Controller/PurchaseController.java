@@ -11,6 +11,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Collections;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 @RestController
 @RequestMapping("/purchase")
@@ -40,11 +43,14 @@ public class PurchaseController {
         }
     }
 
-    //get all purchase
+    //get all purchase (Paginated)
     @GetMapping("/view")
-    public ResponseEntity<List<Purchase>> getAllPurchase(){
+    public ResponseEntity<Page<Purchase>> getAllPurchase(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size){
         try{
-            return ResponseEntity.ok(purchaseService.getAllPurchase());
+            Pageable pageable = PageRequest.of(page, size);
+            return ResponseEntity.ok(purchaseService.getAllPurchase(pageable));
         }
         catch(SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
@@ -53,7 +59,7 @@ public class PurchaseController {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
         catch(Exception e) {
-            return ResponseEntity.ok(Collections.emptyList());
+            return ResponseEntity.ok(Page.empty());
         }
 
     }

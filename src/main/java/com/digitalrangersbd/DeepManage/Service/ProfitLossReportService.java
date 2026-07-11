@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Service;
 
+import java.math.BigDecimal;
+
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.*;
 import com.digitalrangersbd.DeepManage.Entity.*;
@@ -55,32 +57,30 @@ public class ProfitLossReportService {
         // 1. Sales/Revenue with filters
         List<Sale> sales = getFilteredSales(startDate, endDate, outletId);
         double totalRevenue = sales.stream()
-                .mapToDouble(sale -> sale.getSaleItem().stream()
-                        .mapToDouble(item -> item.getPrice() * item.getQuantity())
-                        .sum())
-                .sum();
+                .map(sale -> sale.getSaleItem().stream()
+                        .map(item -> item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()))).reduce(BigDecimal.ZERO, BigDecimal::add))
+                .reduce(BigDecimal.ZERO, BigDecimal::add).doubleValue();
         int totalSalesCount = sales.size();
         double averageSaleValue = totalSalesCount > 0 ? totalRevenue / totalSalesCount : 0;
 
         // 2. Purchases/COGS with filters
         List<Purchase> purchases = getFilteredPurchases(startDate, endDate);
         double totalCogs = purchases.stream()
-                .mapToDouble(purchase -> purchase.getPurchaseItem().stream()
-                        .mapToDouble(item -> item.getPrice() * item.getQuantity())
-                        .sum())
-                .sum();
+                .map(purchase -> purchase.getPurchaseItem().stream()
+                        .map(item -> item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()))).reduce(BigDecimal.ZERO, BigDecimal::add))
+                .reduce(BigDecimal.ZERO, BigDecimal::add).doubleValue();
         int totalPurchasesCount = purchases.size();
         double averagePurchaseValue = totalPurchasesCount > 0 ? totalCogs / totalPurchasesCount : 0;
 
         // 3. Expenses with filters
         List<Expense> expenses = getFilteredExpenses(startDate, endDate, outletId, warehouseId, expenseCategoryId);
-        double totalExpenses = expenses.stream().mapToDouble(Expense::getAmount).sum();
+        double totalExpenses = expenses.stream().map(Expense::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add).doubleValue();
         int totalExpensesCount = expenses.size();
         double averageExpense = totalExpensesCount > 0 ? totalExpenses / totalExpensesCount : 0;
 
         // 4. Deposits with filters
         List<Deposit> deposits = getFilteredDeposits(startDate, endDate, outletId, depositCategoryId);
-        double totalDeposits = deposits.stream().mapToDouble(Deposit::getAmount).sum();
+        double totalDeposits = deposits.stream().map(Deposit::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add).doubleValue();
         int totalDepositsCount = deposits.size();
         double averageDeposit = totalDepositsCount > 0 ? totalDeposits / totalDepositsCount : 0;
 
@@ -156,11 +156,11 @@ public class ProfitLossReportService {
                     ProfitLossExpenseCategoryDto dto = new ProfitLossExpenseCategoryDto();
                     dto.setCategoryId(catId);
                     dto.setCategoryName(expense.getCategory().getName());
-                    dto.setTotalAmount(0.0);
+                    dto.setTotalAmount(BigDecimal.ZERO);
                     dto.setCount(0);
                     return dto;
                 });
-                entry.setTotalAmount(entry.getTotalAmount() + (expense.getAmount() != null ? expense.getAmount() : 0));
+                entry.setTotalAmount(entry.getTotalAmount().add(expense.getAmount() != null ? expense.getAmount() : BigDecimal.ZERO));
                 entry.setCount(entry.getCount() + 1);
             }
         }
@@ -176,11 +176,11 @@ public class ProfitLossReportService {
                     ProfitLossDepositCategoryDto dto = new ProfitLossDepositCategoryDto();
                     dto.setCategoryId(catId);
                     dto.setCategoryName(deposit.getCategory().getName());
-                    dto.setTotalAmount(0.0);
+                    dto.setTotalAmount(BigDecimal.ZERO);
                     dto.setCount(0);
                     return dto;
                 });
-                entry.setTotalAmount(entry.getTotalAmount() + (deposit.getAmount() != null ? deposit.getAmount() : 0));
+                entry.setTotalAmount(entry.getTotalAmount().add(deposit.getAmount() != null ? deposit.getAmount() : BigDecimal.ZERO));
                 entry.setCount(entry.getCount() + 1);
             }
         }

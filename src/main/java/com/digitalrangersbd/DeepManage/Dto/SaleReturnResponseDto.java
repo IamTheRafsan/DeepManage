@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
+import java.math.BigDecimal;
+
 import lombok.Getter;
 import lombok.Setter;
 
@@ -17,7 +19,7 @@ public class SaleReturnResponseDto {
     private LocalDate returnDate;
     private String reason;
 
-    private double totalReturnAmount;
+    private BigDecimal totalReturnAmount;
     private float totalReturnQuantity;
 
     private List<SaleReturnItemResponseDto> items;

@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
+import java.math.BigDecimal;
+
 import com.digitalrangersbd.DeepManage.Entity.DepositCategory;
 import com.digitalrangersbd.DeepManage.Entity.ExpenseCategory;
 import com.digitalrangersbd.DeepManage.Entity.PaymentType;
@@ -31,7 +33,7 @@ public class DepositUpdateDto {
 
     private PaymentType paymentType;
 
-    private Double amount;
+    private BigDecimal amount;
 
     private String description;
 

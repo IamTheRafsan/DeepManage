@@ -16,7 +16,7 @@ import java.time.LocalTime;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-public class StockLedger {
+public class StockLedger extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -53,7 +53,7 @@ public class StockLedger {
 
     private LocalDate transactionDate;
     private LocalTime transactionTime;
-    private String created_by_id;
-    private LocalDate created_date;
-    private LocalTime created_time;
+    
+    
+    
 }

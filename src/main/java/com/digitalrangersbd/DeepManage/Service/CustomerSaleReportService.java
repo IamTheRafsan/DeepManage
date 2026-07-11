@@ -9,7 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 @Transactional
@@ -27,12 +28,13 @@ public class CustomerSaleReportService {
     }
 
     // DETAILS REPORT
-    public List<CustomerReportDetailsDto> getCustomerReportDetails(
+    public Page<CustomerReportDetailsDto> getCustomerReportDetails(
             String customerId,
             Long outletId,
             Long paymentTypeId,
             LocalDate startDate,
-            LocalDate endDate
+            LocalDate endDate,
+            Pageable pageable
     ) {
 
         String userId = UserContext.getUserId();
@@ -48,17 +50,19 @@ public class CustomerSaleReportService {
                 outletId,
                 paymentTypeId,
                 startDate,
-                endDate
+                endDate,
+                pageable
         );
     }
 
     // SUMMARY REPORT
-    public List<CustomerReportSummaryDto> getCustomerSummaryReport(
+    public Page<CustomerReportSummaryDto> getCustomerSummaryReport(
             String customerId,
             Long outletId,
             Long paymentTypeId,
             LocalDate startDate,
-            LocalDate endDate
+            LocalDate endDate,
+            Pageable pageable
     ) {
 
         String userId = UserContext.getUserId();
@@ -74,7 +78,8 @@ public class CustomerSaleReportService {
                 outletId,
                 paymentTypeId,
                 startDate,
-                endDate
+                endDate,
+                pageable
         );
     }
 }

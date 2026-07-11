@@ -15,7 +15,7 @@ import java.math.BigDecimal;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-public class SaleItem {
+public class SaleItem extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -30,9 +30,17 @@ public class SaleItem {
     @JoinColumn(name = "product_id")
     private Product product;
 
-    private double price;
+    private BigDecimal price;
 
     private float quantity;
 
-    private double itemTotal;
+    private BigDecimal discountPercent;
+
+    private BigDecimal discountAmount;
+
+    private BigDecimal taxPercent;
+
+    private BigDecimal taxAmount;
+
+    private BigDecimal itemTotal;
 }

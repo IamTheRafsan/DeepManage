@@ -24,6 +24,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 @Transactional
@@ -151,18 +153,15 @@ public class UserService {
     }
 
     //Get all users
-    public List<UserDataResponseDto> getAllUser() {
+    public Page<UserDataResponseDto> getAllUser(Pageable pageable) {
 
         String userId = UserContext.getUserId();
         if (!roleAuthorization.hasViewUserPermission(userId)) {
             throw new SecurityException("User does not have permission to view users");
         }
 
-        return userRepository.findAll()
-                .stream()
-                .filter(user -> !user.isDeleted())
-                .map(this::mapToUserResponseDto)
-                .toList();
+        Page<User> usersPage = userRepository.findByDeletedFalse(pageable);
+        return usersPage.map(this::mapToUserResponseDto);
     }
 
 
@@ -207,7 +206,6 @@ public class UserService {
                     if (dto.getFirstName() != null) user.setFirstName(dto.getFirstName());
                     if (dto.getLastName() != null) user.setLastName(dto.getLastName());
                     if (dto.getEmail() != null) user.setEmail(dto.getEmail());
-                    if (dto.getPassword() != null) user.setPassword(dto.getPassword());
                     if (dto.getGender() != null) user.setGender(dto.getGender());
                     if (dto.getMobile() != null) user.setMobile(dto.getMobile());
                     if (dto.getCountry() != null) user.setCountry(dto.getCountry());

@@ -9,6 +9,9 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 import org.springframework.data.domain.Pageable;
 import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Repository
 public interface ProductRepository extends JpaRepository<Product, Long> {
@@ -17,8 +20,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     boolean existsById(Long id);
 
     List<Product> findByDeletedFalse();
+    Page<Product> findByDeletedFalse(Pageable pageable);
 
     boolean existsByCodeAndIdNot(String code, Long id);
+
+    Optional<Product> findByBarcodeAndDeletedFalse(String barcode);
 
     @Query("SELECT p FROM Product p WHERE p.deleted = false AND (:categoryId IS NULL OR p.category.id = :categoryId)")
     Page<Product> findFilteredProducts(@Param("categoryId") Long categoryId, Pageable pageable);

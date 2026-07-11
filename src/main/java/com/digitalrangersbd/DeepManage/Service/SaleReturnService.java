@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Service;
 
+import java.math.BigDecimal;
+
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.*;
 import com.digitalrangersbd.DeepManage.Entity.*;
@@ -275,7 +277,7 @@ public class SaleReturnService {
 
         List<SaleReturnItemResponseDto> itemDtos = new ArrayList<>();
 
-        double totalAmount = 0.0;
+        BigDecimal totalAmount = BigDecimal.ZERO;
         float totalQuantity = 0;
 
         if (saleReturn.getSaleReturnItems() != null) {
@@ -297,9 +299,9 @@ public class SaleReturnService {
 
                 itemDto.setPrice(item.getPrice());
                 itemDto.setQuantity(item.getQuantity());
-                itemDto.setTotal(item.getPrice() * item.getQuantity());
+                itemDto.setTotal(item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())));
 
-                totalAmount += itemDto.getTotal();
+                totalAmount = totalAmount.add(itemDto.getTotal());
                 totalQuantity += itemDto.getQuantity();
 
                 itemDtos.add(itemDto);

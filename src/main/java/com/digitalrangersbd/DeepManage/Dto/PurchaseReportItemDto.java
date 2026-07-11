@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
+import java.math.BigDecimal;
+
 public class PurchaseReportItemDto {
 
     private Long id;
@@ -11,9 +13,9 @@ public class PurchaseReportItemDto {
     private String brandName;
     private String categoryName;
 
-    private Double price;
+    private BigDecimal price;
     private Double quantity;
-    private Double total;
+    private BigDecimal total;
 
     public Long getId() {
         return id;
@@ -39,7 +41,7 @@ public class PurchaseReportItemDto {
         return categoryName;
     }
 
-    public Double getPrice() {
+    public BigDecimal getPrice() {
         return price;
     }
 
@@ -47,7 +49,7 @@ public class PurchaseReportItemDto {
         return quantity;
     }
 
-    public Double getTotal() {
+    public BigDecimal getTotal() {
         return total;
     }
 
@@ -75,7 +77,7 @@ public class PurchaseReportItemDto {
         this.categoryName = categoryName;
     }
 
-    public void setPrice(Double price) {
+    public void setPrice(BigDecimal price) {
         this.price = price;
     }
 
@@ -83,7 +85,7 @@ public class PurchaseReportItemDto {
         this.quantity = quantity;
     }
 
-    public void setTotal(Double total) {
+    public void setTotal(BigDecimal total) {
         this.total = total;
     }
 }

@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
+import java.math.BigDecimal;
+
 import com.digitalrangersbd.DeepManage.Entity.Product;
 import com.digitalrangersbd.DeepManage.Entity.Purchase;
 import jakarta.persistence.*;
@@ -21,10 +23,10 @@ public class PurchaseItemDto {
 
     private Product product;
 
-    private double price;
+    private BigDecimal price;
 
     private float quantity;
 
-    private double itemTotal;
+    private BigDecimal itemTotal;
 
 }

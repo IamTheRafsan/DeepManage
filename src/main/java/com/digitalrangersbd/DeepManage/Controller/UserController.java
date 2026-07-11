@@ -18,6 +18,9 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 
 @RestController()
 @RequestMapping("/user")
@@ -47,9 +50,12 @@ public class UserController {
 
     //Get all users
     @GetMapping("/view")
-    public ResponseEntity<List<UserDataResponseDto>> getAllUser() {
+    public ResponseEntity<Page<UserDataResponseDto>> getAllUser(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size) {
         try {
-            return ResponseEntity.ok(userService.getAllUser());
+            Pageable pageable = PageRequest.of(page, size);
+            return ResponseEntity.ok(userService.getAllUser(pageable));
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         } catch (Exception e) {

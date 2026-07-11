@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
+import java.math.BigDecimal;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -34,9 +36,9 @@ public class SaleReportSaleDto {
     private double returnedQuantity;
     private double netQuantity;
 
-    private double grossRevenue;
-    private double returnRevenue;
-    private double netRevenue;
+    private BigDecimal grossRevenue;
+    private BigDecimal returnRevenue;
+    private BigDecimal netRevenue;
 
     private List<SaleReportItemDto> items;
 }

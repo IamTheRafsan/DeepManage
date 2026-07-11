@@ -11,5 +11,6 @@ public enum StockTransactionType {
     WEIGHT_LESS,
     WEIGHT_WASTAGE,
     OPENING_BALANCE,
-    PHYSICAL_COUNT
+    PHYSICAL_COUNT,
+    PURCHASE_RETURN
 }

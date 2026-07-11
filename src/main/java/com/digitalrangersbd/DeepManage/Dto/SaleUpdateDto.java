@@ -1,7 +1,10 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
+import java.math.BigDecimal;
+
 import com.digitalrangersbd.DeepManage.Entity.Outlet;
 import com.digitalrangersbd.DeepManage.Entity.SaleItem;
+import com.digitalrangersbd.DeepManage.Enum.PaymentStatus;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -34,6 +37,10 @@ public class SaleUpdateDto {
     private Long outlet;
 
     private Long paymentType;
+
+    private PaymentStatus paymentStatus;
+
+    private BigDecimal paidAmount;
 
     //@NotNull(message = "Select products")
     private List<SaleItem> saleItem = new ArrayList<>();

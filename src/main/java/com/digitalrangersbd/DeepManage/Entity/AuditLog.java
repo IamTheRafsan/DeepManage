@@ -14,7 +14,7 @@ import java.time.LocalTime;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-public class AuditLog {
+public class AuditLog extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -27,6 +27,6 @@ public class AuditLog {
     @Column(columnDefinition = "TEXT")
     private String changes;
     private String userId;
-    private LocalDate created_date;
-    private LocalTime created_time;
+    
+    
 }

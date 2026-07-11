@@ -20,7 +20,7 @@ import java.util.Set;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class Role {
+public class Role extends BaseEntity {
 
     @Id
     @GeneratedValue(generator = "role_id_generator")
@@ -30,17 +30,13 @@ public class Role {
     @Column(unique = true, nullable = false)
     private String name;
 
-    @Column
-    private String created_by_id;
+    
 
-    @Column
-    private String created_by_name;
+    
 
-    @Column
-    private String updated_by_id;
+    
 
-    @Column
-    private String updated_by_name;
+    
 
     @JsonIgnore
     @ManyToMany(mappedBy = "role", fetch = FetchType.LAZY)
@@ -55,27 +51,23 @@ public class Role {
     @Column(name = "permission", length = 255)
     private Set<Permission> permission = new HashSet<>();
 
-    @Column(nullable = false, updatable = false)
-    private LocalDate created_date;
+    
 
-    @Column(nullable = false, updatable = false)
-    private LocalTime created_time;
+    
 
-    @Column
-    private LocalDate updated_date;
+    
 
-    @Column
-    private LocalTime updated_time;
+    
 
-    private boolean deleted = false;
+    
 
-    private String deletedById;
+    
 
-    private String deletedByName;
+    
 
-    private LocalDate deletedDate;
+    
 
-    private LocalTime deletedTime;
+    
 
 
     private void addPermission(Permission permission){

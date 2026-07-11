@@ -14,7 +14,7 @@ import java.util.List;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-public class SaleReturn {
+public class SaleReturn extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -34,16 +34,16 @@ public class SaleReturn {
     @OneToMany(mappedBy = "saleReturn", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<SaleReturnItem> saleReturnItems = new ArrayList<>();
 
-    private LocalDate created_date;
-    private LocalTime created_time;
-    private String created_by_id;
+    
+    
+    
 
-    private LocalDate updated_date;
-    private LocalTime updated_time;
-    private String updated_by_id;
+    
+    
+    
 
-    private boolean deleted = false;
-    private String deletedById;
-    private LocalDate deletedDate;
-    private LocalTime deletedTime;
+    
+    
+    
+    
 }

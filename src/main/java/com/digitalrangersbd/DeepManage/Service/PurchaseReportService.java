@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Service;
 
+import java.math.BigDecimal;
+
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.PurchaseReportItemDto;
 import com.digitalrangersbd.DeepManage.Dto.PurchaseReportPurchaseDto;
@@ -137,7 +139,7 @@ public class PurchaseReportService {
 
                 itemDtos.add(itemDto);
 
-                purchaseTotalCost += itemDto.getTotal() != null ? itemDto.getTotal() : 0.0;
+                purchaseTotalCost += itemDto.getTotal() != null ? itemDto.getTotal().doubleValue() : 0.0;
                 purchaseTotalQuantity += itemDto.getQuantity() != null ? itemDto.getQuantity() : 0.0;
             }
         }
@@ -156,12 +158,12 @@ public class PurchaseReportService {
 
         dto.setId(item.getId());
 
-        double price = item.getPrice();
+        BigDecimal price = item.getPrice();
         double quantity = item.getQuantity();
 
         dto.setPrice(price);
         dto.setQuantity(quantity);
-        dto.setTotal(price * quantity);
+        dto.setTotal(price.multiply(BigDecimal.valueOf(quantity)));
 
         if (item.getProduct() != null) {
             Product product = item.getProduct();

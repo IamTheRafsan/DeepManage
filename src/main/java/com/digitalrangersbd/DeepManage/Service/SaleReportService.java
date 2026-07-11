@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Service;
 
+import java.math.BigDecimal;
+
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.SaleReportItemDto;
 import com.digitalrangersbd.DeepManage.Dto.SaleReportResponseDto;
@@ -74,9 +76,9 @@ public class SaleReportService {
 
         List<SaleReportSaleDto> saleDtos = new ArrayList<>();
 
-        double grossRevenue = 0.0;
-        double returnRevenue = 0.0;
-        double netRevenue = 0.0;
+        BigDecimal grossRevenue = BigDecimal.ZERO;
+        BigDecimal returnRevenue = BigDecimal.ZERO;
+        BigDecimal netRevenue = BigDecimal.ZERO;
 
         double soldQuantity = 0.0;
         double returnedQuantity = 0.0;
@@ -89,9 +91,9 @@ public class SaleReportService {
 
             saleDtos.add(saleDto);
 
-            grossRevenue += saleDto.getGrossRevenue();
-            returnRevenue += saleDto.getReturnRevenue();
-            netRevenue += saleDto.getNetRevenue();
+            grossRevenue = grossRevenue.add(saleDto.getGrossRevenue());
+            returnRevenue = returnRevenue.add(saleDto.getReturnRevenue());
+            netRevenue = netRevenue.add(saleDto.getNetRevenue());
 
             soldQuantity += saleDto.getGrossQuantity();
             returnedQuantity += saleDto.getReturnedQuantity();
@@ -153,9 +155,9 @@ public class SaleReportService {
 
         List<SaleReportItemDto> itemDtos = new ArrayList<>();
 
-        double saleGrossRevenue = 0.0;
-        double saleReturnRevenue = 0.0;
-        double saleNetRevenue = 0.0;
+        BigDecimal saleGrossRevenue = BigDecimal.ZERO;
+        BigDecimal saleReturnRevenue = BigDecimal.ZERO;
+        BigDecimal saleNetRevenue = BigDecimal.ZERO;
 
         double saleGrossQuantity = 0.0;
         double saleReturnedQuantity = 0.0;
@@ -167,9 +169,9 @@ public class SaleReportService {
 
                 itemDtos.add(itemDto);
 
-                saleGrossRevenue += itemDto.getGrossTotal();
-                saleReturnRevenue += itemDto.getReturnTotal();
-                saleNetRevenue += itemDto.getNetTotal();
+                saleGrossRevenue = saleGrossRevenue.add(itemDto.getGrossTotal());
+                saleReturnRevenue = saleReturnRevenue.add(itemDto.getReturnTotal());
+                saleNetRevenue = saleNetRevenue.add(itemDto.getNetTotal());
 
                 saleGrossQuantity += itemDto.getSoldQuantity();
                 saleReturnedQuantity += itemDto.getReturnedQuantity();
@@ -195,7 +197,7 @@ public class SaleReportService {
 
         dto.setId(item.getId());
 
-        double price = item.getPrice();
+        BigDecimal price = item.getPrice();
         double soldQuantity = item.getQuantity();
 
         Double returnedQuantityValue =
@@ -207,9 +209,9 @@ public class SaleReportService {
 
         double netQuantity = soldQuantity - returnedQuantity;
 
-        double grossTotal = price * soldQuantity;
-        double returnTotal = price * returnedQuantity;
-        double netTotal = grossTotal - returnTotal;
+        BigDecimal grossTotal = price.multiply(BigDecimal.valueOf(soldQuantity));
+        BigDecimal returnTotal = price.multiply(BigDecimal.valueOf(returnedQuantity));
+        BigDecimal netTotal = grossTotal.subtract(returnTotal);
 
         dto.setPrice(price);
 

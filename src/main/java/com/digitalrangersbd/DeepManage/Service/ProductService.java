@@ -12,12 +12,18 @@ import com.digitalrangersbd.DeepManage.Repository.CategoryRepository;
 import com.digitalrangersbd.DeepManage.Repository.ProductRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 @Service
 @Transactional
@@ -61,18 +67,18 @@ public class ProductService {
 
             // Convert to BigDecimal if needed
             if (dto.getPrice() != null) {
-                product.setPrice(BigDecimal.valueOf(dto.getPrice()));
+                product.setPrice(dto.getPrice());
             }
 
             // Opening stock and minimum stock level (new fields)
             if (dto.getOpeningStock() != null) {
-                product.setOpeningStock(BigDecimal.valueOf(dto.getOpeningStock()));
+                product.setOpeningStock(dto.getOpeningStock());
             } else {
                 product.setOpeningStock(BigDecimal.ZERO);
             }
 
             if (dto.getMinimumStockLevel() != null) {
-                product.setMinimumStockLevel(BigDecimal.valueOf(dto.getMinimumStockLevel()));
+                product.setMinimumStockLevel(dto.getMinimumStockLevel());
             } else {
                 product.setMinimumStockLevel(new BigDecimal("10"));
             }
@@ -107,14 +113,14 @@ public class ProductService {
     }
 
     //Get All Products
-    public List<Product> getAllProduct(){
+    public Page<Product> getAllProduct(Pageable pageable){
 
         String userId = UserContext.getUserId();
         if(!roleAuthorization.hasViewProductPermission(userId)){
             throw new SecurityException("User does not have permission to view products.");
         }
         else {
-            return productRepository.findByDeletedFalse();
+            return productRepository.findByDeletedFalse(pageable);
         }
     }
 
@@ -128,6 +134,15 @@ public class ProductService {
         else {
             return productRepository.findById(id);
         }
+    }
+
+    //Get product by barcode
+    public Optional<Product> getProductByBarcode(String barcode){
+        String userId = UserContext.getUserId();
+        if(!roleAuthorization.hasViewProductPermission(userId)){
+            throw new SecurityException("User does not have permission to view products.");
+        }
+        return productRepository.findByBarcodeAndDeletedFalse(barcode);
     }
 
     //Update product
@@ -173,16 +188,16 @@ public class ProductService {
                         if(dto.getStatus() != null) product.setStatus(dto.getStatus());
 
                         if(dto.getPrice() != null) {
-                            product.setPrice(BigDecimal.valueOf(dto.getPrice()));
+                            product.setPrice(dto.getPrice());
                         }
 
                         // Update new stock fields
                         if(dto.getOpeningStock() != null) {
-                            product.setOpeningStock(BigDecimal.valueOf(dto.getOpeningStock()));
+                            product.setOpeningStock(dto.getOpeningStock());
                         }
 
                         if(dto.getMinimumStockLevel() != null) {
-                            product.setMinimumStockLevel(BigDecimal.valueOf(dto.getMinimumStockLevel()));
+                            product.setMinimumStockLevel(dto.getMinimumStockLevel());
                         }
 
                         // Deprecated - keep for backward compatibility
@@ -218,5 +233,29 @@ public class ProductService {
                     return productRepository.save(product);
                 })
                 .orElseThrow(() -> new RuntimeException("Product not found with id " + id));
+    }
+
+    public Product uploadImage(Long id, MultipartFile file) {
+        String userId = UserContext.getUserId();
+        if(!roleAuthorization.hasUpdateProductPermission(userId)){
+            throw new SecurityException("User does not have the permission to update product");
+        }
+        
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Product not found with id " + id));
+        
+        try {
+            // Very simple stub for saving locally
+            Path uploadDir = Paths.get("uploads/products");
+            if (!Files.exists(uploadDir)) {
+                Files.createDirectories(uploadDir);
+            }
+            Path filePath = uploadDir.resolve(file.getOriginalFilename());
+            Files.copy(file.getInputStream(), filePath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            product.setImageUrl("/uploads/products/" + file.getOriginalFilename());
+            return productRepository.save(product);
+        } catch (Exception e) {
+            throw new RuntimeException("Could not upload image", e);
+        }
     }
 }

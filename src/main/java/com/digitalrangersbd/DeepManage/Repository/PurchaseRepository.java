@@ -9,6 +9,9 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import java.math.BigDecimal;
 
 public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
 
@@ -16,6 +19,7 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
     boolean existsByReference(String reference);
 
     List<Purchase> findByDeletedFalse();
+    Page<Purchase> findByDeletedFalse(Pageable pageable);
 
     // By date range
     List<Purchase> findByDeletedFalseAndPurchaseDateBetween(LocalDate startDate, LocalDate endDate);
@@ -81,8 +85,8 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
         pr.id,
         pr.name,
         pi.price,
-        pi.quantity,
-        (pi.price * pi.quantity)
+        CAST(pi.quantity AS BigDecimal),
+        CAST((pi.price * pi.quantity) AS BigDecimal)
     )
     FROM Purchase p
     JOIN p.supplier s
@@ -115,8 +119,8 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
         ),
         pr.id,
         pr.name,
-        COALESCE(SUM(pi.quantity), 0.0),
-        COALESCE(SUM(pi.price * pi.quantity), 0.0)
+        COALESCE(CAST(SUM(pi.quantity) AS BigDecimal), CAST(0 AS BigDecimal)),
+        COALESCE(CAST(SUM(pi.price * pi.quantity) AS BigDecimal), CAST(0 AS BigDecimal))
     )
     FROM Purchase p
     JOIN p.supplier s
@@ -128,7 +132,7 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
       AND (:startDate IS NULL OR p.purchaseDate >= :startDate)
       AND (:endDate IS NULL OR p.purchaseDate <= :endDate)
     GROUP BY s.user_id, s.firstName, s.lastName, pr.id, pr.name
-    ORDER BY COALESCE(SUM(pi.price * pi.quantity), 0.0) DESC
+    ORDER BY COALESCE(SUM(pi.price * pi.quantity), 0) DESC
 """)
     List<SupplierReportSummaryDto> getSupplierReportSummary(
             @Param("supplierId") String supplierId,
@@ -141,22 +145,22 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
 
     // Total COGS (all-time)
     @Query("""
-        SELECT COALESCE(SUM(pi.price * pi.quantity), 0.0)
+        SELECT COALESCE(SUM(pi.price * pi.quantity), 0)
         FROM Purchase p
         JOIN p.purchaseItem pi
         WHERE p.deleted = false
     """)
-    Double getTotalCost();
+    BigDecimal getTotalCost();
 
     // Total COGS by date range
     @Query("""
-        SELECT COALESCE(SUM(pi.price * pi.quantity), 0.0)
+        SELECT COALESCE(SUM(pi.price * pi.quantity), 0)
         FROM Purchase p
         JOIN p.purchaseItem pi
         WHERE p.deleted = false
           AND p.purchaseDate BETWEEN :startDate AND :endDate
     """)
-    Double getTotalCostByDateRange(
+    BigDecimal getTotalCostByDateRange(
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate
     );

@@ -10,6 +10,8 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 public interface SaleRepository extends JpaRepository<Sale, Long> {
 
@@ -17,6 +19,7 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
     boolean existsByReference(String reference);
 
     List<Sale> findByDeletedFalse();
+    Page<Sale> findByDeletedFalse(Pageable pageable);
     // By date range
     List<Sale> findByDeletedFalseAndSaleDateBetween(LocalDate startDate, LocalDate endDate);
 
@@ -138,7 +141,7 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
     );
 
     //Customer Report
-    @Query("""
+    @Query(value = """
     SELECT new com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto(
         c.user_id,
         TRIM(
@@ -163,16 +166,18 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
       AND (:endDate IS NULL OR s.saleDate <= :endDate)
     GROUP BY c.user_id, c.firstName, c.lastName
     ORDER BY COALESCE(SUM(s.totalAmount), 0.0) DESC
-""")
-    List<CustomerReportSummaryDto> getCustomerReportSummary(
+    """,
+    countQuery = "SELECT count(DISTINCT c.user_id) FROM Sale s JOIN s.customer c WHERE s.deleted = false")
+    Page<CustomerReportSummaryDto> getCustomerReportSummary(
             @Param("customerId") String customerId,
             @Param("outletId") Long outletId,
             @Param("paymentTypeId") Long paymentTypeId,
             @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate
+            @Param("endDate") LocalDate endDate,
+            Pageable pageable
     );
 
-    @Query("""
+    @Query(value = """
     SELECT new com.digitalrangersbd.DeepManage.Dto.CustomerReportDetailsDto(
         s.id,
         s.reference,
@@ -202,12 +207,14 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
       AND (:startDate IS NULL OR s.saleDate >= :startDate)
       AND (:endDate IS NULL OR s.saleDate <= :endDate)
     ORDER BY s.saleDate DESC
-""")
-    List<CustomerReportDetailsDto> getCustomerReportDetails(
+    """,
+    countQuery = "SELECT count(s.id) FROM Sale s JOIN s.customer c LEFT JOIN s.outlet o LEFT JOIN s.paymentType pt WHERE s.deleted = false")
+    Page<CustomerReportDetailsDto> getCustomerReportDetails(
             @Param("customerId") String customerId,
             @Param("outletId") Long outletId,
             @Param("paymentTypeId") Long paymentTypeId,
             @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate
+            @Param("endDate") LocalDate endDate,
+            Pageable pageable
     );
 }

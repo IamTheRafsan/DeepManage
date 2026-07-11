@@ -25,8 +25,6 @@ public class LoginService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private User user;
-
     public LoginService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
@@ -37,7 +35,7 @@ public class LoginService {
     public LoginResponseDto login(LoginDto dto){
 
         if(dto.getEmail() != null && dto.getPassword() != null){
-           user = userRepository.findByEmail(dto.getEmail())
+           User user = userRepository.findByEmail(dto.getEmail())
                     .orElseThrow(() -> new RuntimeException("Email not found"));
             if(!passwordEncoder.matches(dto.getPassword(), user.getPassword())){
                 throw new RuntimeException("Password does not match");

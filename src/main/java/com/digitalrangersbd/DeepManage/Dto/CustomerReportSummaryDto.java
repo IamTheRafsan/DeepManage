@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
+import java.math.BigDecimal;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -13,13 +15,13 @@ public class CustomerReportSummaryDto {
     private String customerId;
     private String customerName;
     private Long totalSales;
-    private double totalAmount;
+    private BigDecimal totalAmount;
 
     public CustomerReportSummaryDto(
             String customerId,
             String customerName,
             Long totalSales,
-            double totalAmount
+            BigDecimal totalAmount
     ) {
         this.customerId = customerId;
         this.customerName = customerName;

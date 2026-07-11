@@ -12,6 +12,10 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.Collections;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.web.multipart.MultipartFile;
 import java.util.function.BinaryOperator;
 
 @RestController
@@ -40,15 +44,18 @@ public class ProductController {
 
     //Get all products
     @GetMapping("/view")
-    public ResponseEntity<List<Product>> getAllProduct(){
+    public ResponseEntity<Page<Product>> getAllProduct(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size){
         try {
-            return ResponseEntity.ok(productService.getAllProduct());
+            Pageable pageable = PageRequest.of(page, size);
+            return ResponseEntity.ok(productService.getAllProduct(pageable));
         }
         catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         catch (Exception e){
-            return ResponseEntity.ok(Collections.emptyList());
+            return ResponseEntity.ok(Page.empty());
         }
     }
 
@@ -57,6 +64,19 @@ public class ProductController {
     public ResponseEntity<Product> getProductById(@PathVariable Long id){
         try{
             return ResponseEntity.of(productService.getProductById(id));
+        }catch (SecurityException e){
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        catch (Exception e){
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    //Get Product by barcode
+    @GetMapping("/barcode/{barcode}")
+    public ResponseEntity<Product> getProductByBarcode(@PathVariable String barcode){
+        try{
+            return ResponseEntity.of(productService.getProductByBarcode(barcode));
         }catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
@@ -91,6 +111,18 @@ public class ProductController {
         } catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }catch (Exception e){
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }
+    }
+
+    //Upload Product Image
+    @PostMapping("/{id}/image")
+    public ResponseEntity<Product> uploadImage(@PathVariable Long id, @RequestParam("file") MultipartFile file) {
+        try {
+            return ResponseEntity.ok(productService.uploadImage(id, file));
+        } catch (SecurityException e){
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (Exception e){
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
     }

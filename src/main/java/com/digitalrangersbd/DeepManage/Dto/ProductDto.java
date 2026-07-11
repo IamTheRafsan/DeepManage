@@ -1,6 +1,9 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
+import java.math.BigDecimal;
+
 import com.digitalrangersbd.DeepManage.Enum.ProductStatus;
+import com.digitalrangersbd.DeepManage.Enum.UnitOfMeasure;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -40,7 +43,13 @@ public class ProductDto {
     private ProductStatus status;
 
     @NotNull(message = "Price is required.")
-    private Double price;
+    private BigDecimal price;
+
+    private BigDecimal costPrice;
+
+    private String barcode;
+
+    private UnitOfMeasure unitOfMeasure;
 
     @NotNull(message = "Quantity is required.")
     private Float stock;
@@ -53,8 +62,10 @@ public class ProductDto {
 
     private LocalTime updated_time;
 
-    private Double openingStock;
+    private BigDecimal openingStock;
 
-    private Double minimumStockLevel;
+    private BigDecimal minimumStockLevel;
+
+    private Boolean reorderAlertEnabled;
 
 }

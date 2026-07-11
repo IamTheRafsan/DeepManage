@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
+import java.math.BigDecimal;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -26,5 +28,5 @@ public class CustomerReportDetailsDto {
     private Long paymentTypeId;
     private String paymentTypeName;
 
-    private Double totalAmount;
+    private BigDecimal totalAmount;
 }

@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
+import java.math.BigDecimal;
+
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -23,8 +25,8 @@ public class SupplierReportDetailsDto {
     private Long productId;
     private String productName;
 
-    private Double price;
-    private Double quantity;
-    private Double subTotal;
+    private BigDecimal price;
+    private BigDecimal quantity;
+    private BigDecimal subTotal;
 
 }

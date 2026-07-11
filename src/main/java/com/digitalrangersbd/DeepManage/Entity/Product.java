@@ -1,6 +1,7 @@
 package com.digitalrangersbd.DeepManage.Entity;
 
 import com.digitalrangersbd.DeepManage.Enum.ProductStatus;
+import com.digitalrangersbd.DeepManage.Enum.UnitOfMeasure;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -17,7 +18,7 @@ import java.time.LocalTime;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-public class Product {
+public class Product extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -48,20 +49,33 @@ public class Product {
     private BigDecimal price;
 
     @Column(precision = 19, scale = 3)
+    private BigDecimal costPrice;
+
+    @Column(unique = true)
+    private String barcode;
+
+    @Enumerated(EnumType.STRING)
+    private UnitOfMeasure unitOfMeasure = UnitOfMeasure.PIECE;
+
+    @Column(precision = 19, scale = 3)
     private BigDecimal openingStock = BigDecimal.ZERO;
 
     @Column(precision = 19, scale = 3)
     private BigDecimal minimumStockLevel = new BigDecimal("10");
 
-    private LocalDate created_date;
-    private LocalTime created_time;
-    private String created_by_id;
-    private LocalDate updated_date;
-    private LocalTime updated_time;
-    private String updated_by_id;
-    private boolean deleted = false;
-    private String deletedById;
-    private String deletedByName;
-    private LocalDate deletedDate;
-    private LocalTime deletedTime;
+    private boolean reorderAlertEnabled = true;
+
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    private String imageUrl;
+
 }

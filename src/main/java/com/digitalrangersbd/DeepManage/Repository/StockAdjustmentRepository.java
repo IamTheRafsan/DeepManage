@@ -17,7 +17,8 @@ public interface StockAdjustmentRepository extends JpaRepository<StockAdjustment
     List<StockAdjustment> findAll();
 
     // By date range
-    List<StockAdjustment> findByCreatedDateBetween(LocalDate startDate, LocalDate endDate);
+    @Query("SELECT sa FROM StockAdjustment sa WHERE sa.created_date BETWEEN :startDate AND :endDate")
+    List<StockAdjustment> findByCreated_dateBetween(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 
     // By warehouse
     List<StockAdjustment> findByWarehouseId(Long warehouseId);
@@ -37,17 +38,20 @@ public interface StockAdjustmentRepository extends JpaRepository<StockAdjustment
     List<StockAdjustment> findByAdjustedByUserId(@Param("userId") String userId);
 
     // Date range + warehouse
-    List<StockAdjustment> findByCreatedDateBetweenAndWarehouseId(
-            LocalDate startDate, LocalDate endDate, Long warehouseId
+    @Query("SELECT sa FROM StockAdjustment sa WHERE sa.warehouse.id = :warehouseId AND sa.created_date BETWEEN :startDate AND :endDate")
+    List<StockAdjustment> findByCreated_dateBetweenAndWarehouseId(
+            @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate, @Param("warehouseId") Long warehouseId
     );
 
     // Date range + outlet
-    List<StockAdjustment> findByCreatedDateBetweenAndOutletId(
-            LocalDate startDate, LocalDate endDate, Long outletId
+    @Query("SELECT sa FROM StockAdjustment sa WHERE sa.outlet.id = :outletId AND sa.created_date BETWEEN :startDate AND :endDate")
+    List<StockAdjustment> findByCreated_dateBetweenAndOutletId(
+            @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate, @Param("outletId") Long outletId
     );
 
     // Date range + adjustment type
-    List<StockAdjustment> findByCreatedDateBetweenAndAdjustmentType(
-            LocalDate startDate, LocalDate endDate, StockAdjustmentStatus adjustmentType
+    @Query("SELECT sa FROM StockAdjustment sa WHERE sa.adjustmentType = :adjustmentType AND sa.created_date BETWEEN :startDate AND :endDate")
+    List<StockAdjustment> findByCreated_dateBetweenAndAdjustmentType(
+            @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate, @Param("adjustmentType") StockAdjustmentStatus adjustmentType
     );
 }

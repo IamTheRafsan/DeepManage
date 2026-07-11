@@ -9,8 +9,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
-import java.util.Collections;
-import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.domain.Sort;
 
 @RestController
 @RequestMapping("/customer-report")
@@ -26,7 +28,7 @@ public class CustomerSaleReportController {
 
     // DETAILS REPORT
     @GetMapping("/details")
-    public ResponseEntity<List<CustomerReportDetailsDto>> getCustomerSalesReport(
+    public ResponseEntity<Page<CustomerReportDetailsDto>> getCustomerSalesReport(
 
             @RequestParam(required = false) String customerId,
 
@@ -40,18 +42,21 @@ public class CustomerSaleReportController {
 
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate endDate
+            LocalDate endDate,
+
+            @PageableDefault(size = 20) Pageable pageable
     ) {
 
         try {
 
-            List<CustomerReportDetailsDto> report =
+            Page<CustomerReportDetailsDto> report =
                     customerSaleReportService.getCustomerReportDetails(
                             customerId,
                             outletId,
                             paymentTypeId,
                             startDate,
-                            endDate
+                            endDate,
+                            pageable
                     );
 
             return ResponseEntity.ok(report);
@@ -66,13 +71,13 @@ public class CustomerSaleReportController {
 
         } catch (Exception e) {
 
-            return ResponseEntity.ok(Collections.emptyList());
+            return ResponseEntity.ok(Page.empty());
         }
     }
 
     // SUMMARY REPORT
     @GetMapping("/summary")
-    public ResponseEntity<List<CustomerReportSummaryDto>> getCustomerSummaryReport(
+    public ResponseEntity<Page<CustomerReportSummaryDto>> getCustomerSummaryReport(
 
             @RequestParam(required = false) String customerId,
 
@@ -86,18 +91,21 @@ public class CustomerSaleReportController {
 
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
-            LocalDate endDate
+            LocalDate endDate,
+
+            @PageableDefault(size = 20) Pageable pageable
     ) {
 
         try {
 
-            List<CustomerReportSummaryDto> report =
+            Page<CustomerReportSummaryDto> report =
                     customerSaleReportService.getCustomerSummaryReport(
                             customerId,
                             outletId,
                             paymentTypeId,
                             startDate,
-                            endDate
+                            endDate,
+                            pageable
                     );
 
             return ResponseEntity.ok(report);
@@ -112,7 +120,7 @@ public class CustomerSaleReportController {
 
         } catch (Exception e) {
 
-            return ResponseEntity.ok(Collections.emptyList());
+            return ResponseEntity.ok(Page.empty());
         }
     }
 }

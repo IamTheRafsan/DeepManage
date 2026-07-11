@@ -27,7 +27,7 @@ public class WarehouseDto {
     private String email;
 
     @NotNull
-    private Number mobile;
+    private String mobile;
 
     private String country;
 
@@ -49,7 +49,7 @@ public class WarehouseDto {
 
     public WarehouseDto(){}
 
-    public WarehouseDto(String name, String email, Number mobile, String country, String city, String area, ActiveStatus status){
+    public WarehouseDto(String name, String email, String mobile, String country, String city, String area, ActiveStatus status){
         this.name = name;
         this.email = email;
         this.mobile = mobile;

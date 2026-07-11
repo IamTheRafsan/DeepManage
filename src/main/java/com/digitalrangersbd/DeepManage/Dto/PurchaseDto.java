@@ -1,6 +1,9 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
+import java.math.BigDecimal;
+
 import com.digitalrangersbd.DeepManage.Entity.PurchaseItem;
+import com.digitalrangersbd.DeepManage.Enum.PaymentStatus;
 import com.digitalrangersbd.DeepManage.Entity.Warehouse;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
@@ -36,10 +39,14 @@ public class PurchaseDto {
 
     private Long paymentType;
 
+    private PaymentStatus paymentStatus;
+
+    private BigDecimal paidAmount;
+
     @NotNull(message = "No products selected")
     private List<PurchaseItem> purchaseItem = new ArrayList<>();
 
-    private Double totalAmount;
+    private BigDecimal totalAmount;
 
     private LocalDate created_date;
 

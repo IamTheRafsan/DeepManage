@@ -14,7 +14,7 @@ import java.time.LocalTime;
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
-public class IdempotencyRecord {
+public class IdempotencyRecord extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -27,6 +27,6 @@ public class IdempotencyRecord {
     private LocalDate processedDate;
     private LocalTime processedTime;
     private String processedBy;
-    private LocalDate created_date;
-    private LocalTime created_time;
+    
+    
 }
