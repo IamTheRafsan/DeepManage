@@ -22,12 +22,31 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     List<Product> findByDeletedFalse();
     Page<Product> findByDeletedFalse(Pageable pageable);
 
+    Page<Product> findByDeleted(boolean deleted, Pageable pageable);
+
+    @Query("SELECT p FROM Product p WHERE p.deleted = :deleted " +
+           "AND (:searchQuery IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :searchQuery, '%')) " +
+           "OR LOWER(p.code) LIKE LOWER(CONCAT('%', :searchQuery, '%')))")
+    Page<Product> searchProducts(@Param("searchQuery") String searchQuery, @Param("deleted") boolean deleted, Pageable pageable);
+
     boolean existsByCodeAndIdNot(String code, Long id);
 
     Optional<Product> findByBarcodeAndDeletedFalse(String barcode);
 
     @Query("SELECT p FROM Product p WHERE p.deleted = false AND (:categoryId IS NULL OR p.category.id = :categoryId)")
     Page<Product> findFilteredProducts(@Param("categoryId") Long categoryId, Pageable pageable);
+
+    @Query("""
+        SELECT p FROM Product p
+        WHERE p.deleted = false
+        AND (:categoryId IS NULL OR p.category.id = :categoryId)
+        AND p.id NOT IN (
+            SELECT si.product.id FROM SaleItem si
+            JOIN si.sale s
+            WHERE s.deleted = false AND s.saleDate >= :thresholdDate
+        )
+    """)
+    Page<Product> findDeadStockProducts(@Param("categoryId") Long categoryId, @Param("thresholdDate") java.time.LocalDate thresholdDate, Pageable pageable);
 
     // Stock report queries
     List<Product> findByDeletedFalseAndBrandId(Long brandId);
@@ -42,4 +61,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     List<Product> findByDeletedFalseAndStock(Float stock);
 
+    long countByDeletedFalse();
+
+    @Query("""
+        SELECT p FROM Product p
+        WHERE p.deleted = false AND p.stock IS NOT NULL AND p.stock > 0
+          AND p.stock < p.minimumStockLevel
+    """)
+    List<Product> findLowStockProducts();
+
+
+    Page<Product> findByDeletedTrue(Pageable pageable);
 }

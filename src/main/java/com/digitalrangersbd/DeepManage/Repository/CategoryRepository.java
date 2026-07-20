@@ -1,6 +1,8 @@
 package com.digitalrangersbd.DeepManage.Repository;
 
 import com.digitalrangersbd.DeepManage.Entity.Category;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -17,4 +19,6 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     List<Category> findByDeletedFalse();
 
+
+    Page<Category> findByDeletedTrue(Pageable pageable);
 }

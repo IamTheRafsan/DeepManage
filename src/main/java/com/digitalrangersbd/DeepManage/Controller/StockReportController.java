@@ -26,4 +26,15 @@ public class StockReportController {
             @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
         return ResponseEntity.ok(stockReportService.getStockReport(warehouseId, outletId, categoryId, status, pageable));
     }
+
+    @GetMapping("/dead-stock")
+    public ResponseEntity<Page<ProductStockDto>> getDeadStockReport(
+            @RequestParam(required = false) Long warehouseId,
+            @RequestParam(required = false) Long outletId,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false, defaultValue = "90") Integer daysThreshold,
+            @PageableDefault(size = 20, sort = "id", direction = Sort.Direction.ASC) Pageable pageable) {
+        return ResponseEntity.ok(stockReportService.getDeadStockReport(warehouseId, outletId, categoryId, status, daysThreshold, pageable));
+    }
 }

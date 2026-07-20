@@ -83,6 +83,55 @@ public class StockReportService {
         return new PageImpl<>(dtos, pageable, productPage.getTotalElements());
     }
 
+    @Transactional(readOnly = true)
+    public Page<ProductStockDto> getDeadStockReport(Long warehouseId, Long outletId, Long categoryId,
+                                                    String status, Integer daysThreshold, Pageable pageable) {
+        checkPermission();
+        
+        int days = daysThreshold != null ? daysThreshold : 90;
+        java.time.LocalDate thresholdDate = java.time.LocalDate.now().minusDays(days);
+
+        // Get paginated dead stock products
+        Page<Product> productPage = productRepository.findDeadStockProducts(categoryId, thresholdDate, pageable);
+        List<Long> productIds = productPage.getContent().stream()
+                .map(Product::getId)
+                .collect(Collectors.toList());
+
+        if (productIds.isEmpty()) {
+            return new PageImpl<>(Collections.emptyList(), pageable, 0);
+        }
+
+        // Batch queries
+        Map<Long, BigDecimal> purchasedMap = getPurchasedQuantityMap(warehouseId, productIds);
+        Map<Long, BigDecimal> soldMap = getSoldQuantityMap(outletId, productIds);
+        Map<Long, BigDecimal> returnedMap = getReturnedQuantityMap(outletId, productIds);
+        Map<Long, BigDecimal> transferredInMap = getTransferredInQuantityMap(outletId, productIds);
+        Map<Long, BigDecimal> transferredOutMap = getTransferredOutQuantityMap(warehouseId, productIds);
+        Map<Long, ProductAdjustmentData> adjustmentMap = getAdjustmentMap(warehouseId, outletId, productIds);
+        Map<Long, BigDecimal> weightLessMap = getWeightLessQuantityMap(warehouseId, productIds);
+        Map<Long, BigDecimal> weightWastageMap = getWeightWastageQuantityMap(warehouseId, productIds);
+
+        List<ProductStockDto> dtos = new ArrayList<>();
+        for (Product product : productPage.getContent()) {
+            ProductStockDto dto = buildProductStockDto(product, purchasedMap, soldMap, returnedMap,
+                    transferredInMap, transferredOutMap, adjustmentMap, weightLessMap, weightWastageMap);
+                    
+            // Only include products that actually have stock > 0
+            if (dto.getCurrentStock().compareTo(BigDecimal.ZERO) > 0) {
+                dtos.add(dto);
+            }
+        }
+
+        // Apply status filter in memory if any (though typically dead stock shouldn't filter by OUT_OF_STOCK)
+        if (status != null && !status.isEmpty()) {
+            dtos = dtos.stream()
+                    .filter(dto -> dto.getStockStatus().name().equals(status))
+                    .collect(Collectors.toList());
+        }
+
+        return new PageImpl<>(dtos, pageable, productPage.getTotalElements());
+    }
+
     private ProductStockDto buildProductStockDto(Product product,
                                                  Map<Long, BigDecimal> purchasedMap,
                                                  Map<Long, BigDecimal> soldMap,

@@ -48,6 +48,10 @@ public class SaleDto {
 
     private BigDecimal totalAmount;
 
+    private BigDecimal totalDiscountPercent;
+
+    private BigDecimal totalDiscountAmount;
+
     private LocalDate created_date;
 
     private LocalTime created_time;

@@ -42,5 +42,8 @@ public class SaleItem extends BaseEntity {
 
     private BigDecimal taxAmount;
 
+    @Column(precision = 19, scale = 3)
+    private BigDecimal costPriceAtSale;
+
     private BigDecimal itemTotal;
 }

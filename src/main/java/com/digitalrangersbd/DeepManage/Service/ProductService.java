@@ -20,7 +20,10 @@ import java.nio.file.Paths;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.LocalTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -33,12 +36,14 @@ public class ProductService {
     private final RoleAuthorization roleAuthorization;
     private final BrandRepository brandRepository;
     private final CategoryRepository categoryRepository;
+    private final AuditLogService auditLogService;
 
-    public ProductService(ProductRepository productRepository, RoleAuthorization roleAuthorization, BrandRepository brandRepository, CategoryRepository categoryRepository) {
+    public ProductService(ProductRepository productRepository, RoleAuthorization roleAuthorization, BrandRepository brandRepository, CategoryRepository categoryRepository, AuditLogService auditLogService) {
         this.productRepository = productRepository;
         this.roleAuthorization = roleAuthorization;
         this.brandRepository = brandRepository;
         this.categoryRepository = categoryRepository;
+        this.auditLogService = auditLogService;
     }
 
     //Create new product
@@ -108,19 +113,29 @@ public class ProductService {
             product.setUpdated_date(LocalDate.now());
             product.setUpdated_time(LocalTime.now());
 
-            return productRepository.save(product);
+            Product savedProduct = productRepository.save(product);
+            
+            Map<String, Object> state = new HashMap<>();
+            state.put("name", savedProduct.getName());
+            state.put("code", savedProduct.getCode());
+            auditLogService.logChange("PRODUCT", savedProduct.getId(), "CREATE", null, state);
+            
+            return savedProduct;
         }
     }
 
     //Get All Products
-    public Page<Product> getAllProduct(Pageable pageable){
+    public Page<Product> getAllProduct(String searchQuery, boolean showDeleted, Pageable pageable){
 
         String userId = UserContext.getUserId();
         if(!roleAuthorization.hasViewProductPermission(userId)){
             throw new SecurityException("User does not have permission to view products.");
         }
         else {
-            return productRepository.findByDeletedFalse(pageable);
+            if (searchQuery != null && !searchQuery.trim().isEmpty()) {
+                return productRepository.searchProducts(searchQuery.trim(), showDeleted, pageable);
+            }
+            return productRepository.findByDeleted(showDeleted, pageable);
         }
     }
 
@@ -209,7 +224,18 @@ public class ProductService {
                         product.setUpdated_time(LocalTime.now());
                         product.setUpdated_by_id(userId);
 
-                        return productRepository.save(product);
+                        Map<String, Object> oldState = new HashMap<>();
+                        oldState.put("name", product.getName());
+                        oldState.put("code", product.getCode());
+                        
+                        Product savedProduct = productRepository.save(product);
+                        
+                        Map<String, Object> newState = new HashMap<>();
+                        newState.put("name", savedProduct.getName());
+                        newState.put("code", savedProduct.getCode());
+                        
+                        auditLogService.logChange("PRODUCT", savedProduct.getId(), "UPDATE", oldState, newState);
+                        return savedProduct;
 
                     })
                     .orElseThrow(() -> new RuntimeException("Product not found with id " + id));
@@ -225,12 +251,18 @@ public class ProductService {
         }
         return productRepository.findById(id)
                 .map(product -> {
+                    Map<String, Object> oldState = new HashMap<>();
+                    oldState.put("name", product.getName());
+                    oldState.put("code", product.getCode());
+                    
                     product.setDeleted(true);
                     product.setDeletedById(userId);
                     product.setDeletedDate(LocalDate.now());
                     product.setDeletedTime(LocalTime.now());
 
-                    return productRepository.save(product);
+                    Product savedProduct = productRepository.save(product);
+                    auditLogService.logChange("PRODUCT", savedProduct.getId(), "DELETE", oldState, null);
+                    return savedProduct;
                 })
                 .orElseThrow(() -> new RuntimeException("Product not found with id " + id));
     }

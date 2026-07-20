@@ -46,10 +46,12 @@ public class ProductController {
     @GetMapping("/view")
     public ResponseEntity<Page<Product>> getAllProduct(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size){
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String searchQuery,
+            @RequestParam(defaultValue = "false") boolean showDeleted){
         try {
             Pageable pageable = PageRequest.of(page, size);
-            return ResponseEntity.ok(productService.getAllProduct(pageable));
+            return ResponseEntity.ok(productService.getAllProduct(searchQuery, showDeleted, pageable));
         }
         catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();

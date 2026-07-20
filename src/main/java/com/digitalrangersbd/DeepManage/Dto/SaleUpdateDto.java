@@ -45,6 +45,10 @@ public class SaleUpdateDto {
     //@NotNull(message = "Select products")
     private List<SaleItem> saleItem = new ArrayList<>();
 
+    private BigDecimal totalDiscountPercent;
+
+    private BigDecimal totalDiscountAmount;
+
     private LocalDate created_date;
 
     private LocalTime created_time;

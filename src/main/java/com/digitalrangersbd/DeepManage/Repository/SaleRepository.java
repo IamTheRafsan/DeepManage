@@ -2,14 +2,15 @@ package com.digitalrangersbd.DeepManage.Repository;
 
 import com.digitalrangersbd.DeepManage.Dto.CustomerReportDetailsDto;
 import com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto;
-import com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto;
 import com.digitalrangersbd.DeepManage.Entity.Sale;
+import com.digitalrangersbd.DeepManage.Enum.PaymentStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.math.BigDecimal;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -112,6 +113,23 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
 
     // Count sales by date range + outlet
     long countByDeletedFalseAndSaleDateBetweenAndOutletId(LocalDate startDate, LocalDate endDate, Long outletId);
+
+    // Outstanding receivables
+    @Query("""
+        SELECT COALESCE(SUM(s.totalAmount - s.paidAmount), 0)
+        FROM Sale s
+        WHERE s.deleted = false AND s.paymentStatus <> :paid
+    """)
+    BigDecimal getTotalSalesDue(@Param("paid") PaymentStatus paid);
+
+    // COGS from snapshot, falling back to current product cost for pre-migration rows
+    @Query("""
+        SELECT COALESCE(SUM(COALESCE(si.costPriceAtSale, si.product.costPrice, 0) * si.quantity), 0)
+        FROM Sale s JOIN s.saleItem si
+        WHERE s.deleted = false AND s.saleDate BETWEEN :startDate AND :endDate
+    """)
+    BigDecimal getTotalCogsByDateRange(@Param("startDate") LocalDate startDate,
+                                       @Param("endDate") LocalDate endDate);
 
     //Filter UI for Sale Report
     @Query("""
@@ -217,4 +235,6 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
             @Param("endDate") LocalDate endDate,
             Pageable pageable
     );
+
+    Page<Sale> findByDeletedTrue(Pageable pageable);
 }

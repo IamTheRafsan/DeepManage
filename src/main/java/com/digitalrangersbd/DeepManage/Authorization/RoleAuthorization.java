@@ -426,4 +426,8 @@ public class RoleAuthorization {
         return hasPermission(userId, Permission.VIEW_PROFIT_LOSS_REPORT);
     }
 
+    public boolean hasViewAuditLogPermission(String userId){
+        return hasPermission(userId, Permission.VIEW_AUDIT_LOG);
+    }
+
 }

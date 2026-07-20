@@ -29,10 +29,21 @@ public interface UserRepository extends JpaRepository<User, String> {
     List<User> findByDeletedFalse();
     Page<User> findByDeletedFalse(Pageable pageable);
 
+    Page<User> findByDeleted(boolean deleted, Pageable pageable);
+
+    @Query("SELECT u FROM User u WHERE u.deleted = :deleted " +
+           "AND (:searchQuery IS NULL OR LOWER(u.firstName) LIKE LOWER(CONCAT('%', :searchQuery, '%')) " +
+           "OR LOWER(u.lastName) LIKE LOWER(CONCAT('%', :searchQuery, '%')) " +
+           "OR LOWER(u.email) LIKE LOWER(CONCAT('%', :searchQuery, '%')) " +
+           "OR LOWER(u.mobile) LIKE LOWER(CONCAT('%', :searchQuery, '%')))")
+    Page<User> searchUsers(@Param("searchQuery") String searchQuery, @Param("deleted") boolean deleted, Pageable pageable);
+
     @Query("SELECT u FROM User u " +
             "LEFT JOIN FETCH u.role r " +
             "LEFT JOIN FETCH r.permission " +
             "WHERE u.user_id = :userId")
     Optional<User> findByIdWithPermissions(@Param("userId") String userId);
 
+
+    Page<User> findByDeletedTrue(Pageable pageable);
 }

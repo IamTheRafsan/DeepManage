@@ -45,6 +45,10 @@ public class PurchaseUpdateDto {
     //@NotNull(message = "No products selected")
     private List<PurchaseItem> purchaseItem = new ArrayList<>();
 
+    private BigDecimal totalDiscountPercent;
+
+    private BigDecimal totalDiscountAmount;
+
     private LocalDate created_date;
 
     private LocalTime created_time;

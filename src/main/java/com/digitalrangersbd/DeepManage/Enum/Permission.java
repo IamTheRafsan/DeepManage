@@ -114,6 +114,9 @@ public enum Permission {
     VIEW_PROFIT_LOSS_REPORT,
 
     //Dashboard
-    VIEW_DASHBOARD
+    VIEW_DASHBOARD,
+
+    //Audit Log
+    VIEW_AUDIT_LOG
 
 }

@@ -9,6 +9,7 @@ import com.digitalrangersbd.DeepManage.Entity.*;
 import com.digitalrangersbd.DeepManage.Enum.StockTransactionType;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.*;
+import com.digitalrangersbd.DeepManage.Util.CartDiscountCalculator;
 import com.digitalrangersbd.DeepManage.Util.LineItemCalculator;
 import com.digitalrangersbd.DeepManage.Util.PaymentStatusResolver;
 import com.digitalrangersbd.DeepManage.Util.StockMovementHelper;
@@ -19,6 +20,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.time.LocalTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -35,6 +40,7 @@ public class PurchaseService {
     private final UserRepository userRepository;
     private final PaymentTypeRepository paymentTypeRepository;
     private final StockManagementService stockManagementService;
+    private final AuditLogService auditLogService;
 
     public PurchaseService(ProductRepository productRepository,
                            PurchaseRepository purchaseRepository,
@@ -42,7 +48,8 @@ public class PurchaseService {
                            WarehouseRepository warehouseRepository,
                            UserRepository userRepository,
                            PaymentTypeRepository paymentTypeRepository,
-                           StockManagementService stockManagementService) {
+                           StockManagementService stockManagementService,
+                           AuditLogService auditLogService) {
         this.purchaseRepository = purchaseRepository;
         this.roleAuthorization = roleAuthorization;
         this.productRepository = productRepository;
@@ -50,6 +57,7 @@ public class PurchaseService {
         this.userRepository = userRepository;
         this.paymentTypeRepository = paymentTypeRepository;
         this.stockManagementService = stockManagementService;
+        this.auditLogService = auditLogService;
     }
 
     public Purchase createPurchase(PurchaseDto dto) {
@@ -112,7 +120,15 @@ public class PurchaseService {
             purchase.getPurchaseItem().add(item);
         }
 
-        BigDecimal totalAmount = purchase.getPurchaseItem().stream().map(PurchaseItem::getItemTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal itemsTotal = purchase.getPurchaseItem().stream().map(PurchaseItem::getItemTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal cartDiscount = CartDiscountCalculator.resolveDiscount(
+                itemsTotal, dto.getTotalDiscountPercent(), dto.getTotalDiscountAmount());
+
+        purchase.setTotalDiscountPercent(dto.getTotalDiscountPercent());
+        purchase.setTotalDiscountAmount(dto.getTotalDiscountAmount());
+
+        BigDecimal totalAmount = itemsTotal.subtract(cartDiscount);
         purchase.setTotalAmount(totalAmount);
 
         BigDecimal paidAmount = dto.getPaidAmount() != null ? dto.getPaidAmount() : totalAmount;
@@ -121,6 +137,11 @@ public class PurchaseService {
 
         Purchase savedPurchase = purchaseRepository.save(purchase);
         recordPurchaseStockMovements(savedPurchase, "CREATE");
+
+        Map<String, Object> state = new HashMap<>();
+        state.put("reference", savedPurchase.getReference());
+        state.put("totalAmount", savedPurchase.getTotalAmount());
+        auditLogService.logChange("PURCHASE", savedPurchase.getId(), "CREATE", null, state);
 
         return savedPurchase;
     }
@@ -153,6 +174,10 @@ public class PurchaseService {
         if (purchase.isDeleted()) {
             throw new RuntimeException("Cannot update a deleted purchase.");
         }
+
+        Map<String, Object> oldState = new HashMap<>();
+        oldState.put("reference", purchase.getReference());
+        oldState.put("totalAmount", purchase.getTotalAmount());
 
         reversePurchaseStockMovements(purchase, "UPDATE-REVERSE");
 
@@ -198,7 +223,15 @@ public class PurchaseService {
             }
         }
 
-        BigDecimal totalAmount = purchase.getPurchaseItem().stream().map(PurchaseItem::getItemTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal itemsTotal = purchase.getPurchaseItem().stream().map(PurchaseItem::getItemTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal cartDiscount = CartDiscountCalculator.resolveDiscount(
+                itemsTotal, dto.getTotalDiscountPercent(), dto.getTotalDiscountAmount());
+
+        purchase.setTotalDiscountPercent(dto.getTotalDiscountPercent());
+        purchase.setTotalDiscountAmount(dto.getTotalDiscountAmount());
+
+        BigDecimal totalAmount = itemsTotal.subtract(cartDiscount);
         purchase.setTotalAmount(totalAmount);
 
         if (dto.getPaidAmount() != null) {
@@ -210,6 +243,11 @@ public class PurchaseService {
 
         Purchase savedPurchase = purchaseRepository.save(purchase);
         recordPurchaseStockMovements(savedPurchase, "UPDATE");
+
+        Map<String, Object> newState = new HashMap<>();
+        newState.put("reference", savedPurchase.getReference());
+        newState.put("totalAmount", savedPurchase.getTotalAmount());
+        auditLogService.logChange("PURCHASE", savedPurchase.getId(), "UPDATE", oldState, newState);
 
         return savedPurchase;
     }
@@ -225,11 +263,18 @@ public class PurchaseService {
                     if (!purchase.isDeleted()) {
                         reversePurchaseStockMovements(purchase, "DELETE");
                     }
+                    Map<String, Object> oldState = new HashMap<>();
+                    oldState.put("reference", purchase.getReference());
+                    oldState.put("totalAmount", purchase.getTotalAmount());
+                    
                     purchase.setDeleted(true);
                     purchase.setDeletedById(userId);
                     purchase.setDeletedDate(LocalDate.now());
                     purchase.setDeletedTime(LocalTime.now());
-                    return purchaseRepository.save(purchase);
+                    
+                    Purchase savedPurchase = purchaseRepository.save(purchase);
+                    auditLogService.logChange("PURCHASE", savedPurchase.getId(), "DELETE", oldState, null);
+                    return savedPurchase;
                 })
                 .orElseThrow(() -> new RuntimeException("Purchase not found with id " + id));
     }

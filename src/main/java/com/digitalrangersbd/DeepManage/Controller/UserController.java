@@ -52,10 +52,12 @@ public class UserController {
     @GetMapping("/view")
     public ResponseEntity<Page<UserDataResponseDto>> getAllUser(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "10") int size) {
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(required = false) String searchQuery,
+            @RequestParam(defaultValue = "false") boolean showDeleted) {
         try {
             Pageable pageable = PageRequest.of(page, size);
-            return ResponseEntity.ok(userService.getAllUser(pageable));
+            return ResponseEntity.ok(userService.getAllUser(searchQuery, showDeleted, pageable));
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         } catch (Exception e) {

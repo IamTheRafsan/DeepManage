@@ -153,14 +153,19 @@ public class UserService {
     }
 
     //Get all users
-    public Page<UserDataResponseDto> getAllUser(Pageable pageable) {
+    public Page<UserDataResponseDto> getAllUser(String searchQuery, boolean showDeleted, Pageable pageable) {
 
         String userId = UserContext.getUserId();
         if (!roleAuthorization.hasViewUserPermission(userId)) {
             throw new SecurityException("User does not have permission to view users");
         }
 
-        Page<User> usersPage = userRepository.findByDeletedFalse(pageable);
+        Page<User> usersPage;
+        if (searchQuery != null && !searchQuery.trim().isEmpty()) {
+            usersPage = userRepository.searchUsers(searchQuery.trim(), showDeleted, pageable);
+        } else {
+            usersPage = userRepository.findByDeleted(showDeleted, pageable);
+        }
         return usersPage.map(this::mapToUserResponseDto);
     }
 

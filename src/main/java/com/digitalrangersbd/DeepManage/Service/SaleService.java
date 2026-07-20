@@ -10,6 +10,7 @@ import com.digitalrangersbd.DeepManage.Enum.PaymentStatus;
 import com.digitalrangersbd.DeepManage.Enum.StockTransactionType;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.*;
+import com.digitalrangersbd.DeepManage.Util.CartDiscountCalculator;
 import com.digitalrangersbd.DeepManage.Util.LineItemCalculator;
 import com.digitalrangersbd.DeepManage.Util.PaymentStatusResolver;
 import com.digitalrangersbd.DeepManage.Util.StockMovementHelper;
@@ -20,6 +21,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.time.LocalTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -36,6 +41,7 @@ public class SaleService {
     private final OutletRepository outletRepository;
     private final PaymentTypeRepository paymentTypeRepository;
     private final StockManagementService stockManagementService;
+    private final AuditLogService auditLogService;
 
     public SaleService(SaleRepository saleRepository,
                        RoleAuthorization roleAuthorization,
@@ -43,7 +49,8 @@ public class SaleService {
                        UserRepository userRepository,
                        OutletRepository outletRepository,
                        PaymentTypeRepository paymentTypeRepository,
-                       StockManagementService stockManagementService) {
+                       StockManagementService stockManagementService,
+                       AuditLogService auditLogService) {
         this.saleRepository = saleRepository;
         this.roleAuthorization = roleAuthorization;
         this.productRepository = productRepository;
@@ -51,6 +58,7 @@ public class SaleService {
         this.outletRepository = outletRepository;
         this.paymentTypeRepository = paymentTypeRepository;
         this.stockManagementService = stockManagementService;
+        this.auditLogService = auditLogService;
     }
 
     public Sale createSale(SaleDto dto) {
@@ -106,12 +114,21 @@ public class SaleService {
             Product product = productRepository.findById(item.getProduct().getId())
                     .orElseThrow(() -> new RuntimeException("Product not found"));
             item.setProduct(product);
+            item.setCostPriceAtSale(product.getCostPrice());
             item.setSale(sale);
             calculateItemTotal(item);
             sale.getSaleItem().add(item);
         }
 
-        BigDecimal totalAmount = sale.getSaleItem().stream().map(SaleItem::getItemTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal itemsTotal = sale.getSaleItem().stream().map(SaleItem::getItemTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal cartDiscount = CartDiscountCalculator.resolveDiscount(
+                itemsTotal, dto.getTotalDiscountPercent(), dto.getTotalDiscountAmount());
+
+        sale.setTotalDiscountPercent(dto.getTotalDiscountPercent());
+        sale.setTotalDiscountAmount(dto.getTotalDiscountAmount());
+
+        BigDecimal totalAmount = itemsTotal.subtract(cartDiscount);
         sale.setTotalAmount(totalAmount);
 
         BigDecimal paidAmount = dto.getPaidAmount() != null ? dto.getPaidAmount() : totalAmount;
@@ -120,6 +137,11 @@ public class SaleService {
 
         Sale savedSale = saleRepository.save(sale);
         recordSaleStockMovements(savedSale, "CREATE");
+
+        Map<String, Object> state = new HashMap<>();
+        state.put("reference", savedSale.getReference());
+        state.put("totalAmount", savedSale.getTotalAmount());
+        auditLogService.logChange("SALE", savedSale.getId(), "CREATE", null, state);
 
         return savedSale;
     }
@@ -152,6 +174,10 @@ public class SaleService {
         if (sale.isDeleted()) {
             throw new RuntimeException("Cannot update a deleted sale.");
         }
+
+        Map<String, Object> oldState = new HashMap<>();
+        oldState.put("reference", sale.getReference());
+        oldState.put("totalAmount", sale.getTotalAmount());
 
         reverseSaleStockMovements(sale, "UPDATE-REVERSE");
 
@@ -192,12 +218,21 @@ public class SaleService {
                         .orElseThrow(() -> new RuntimeException("Product with ID " + item.getProduct().getId() + " not found."));
                 item.setSale(sale);
                 item.setProduct(product);
+                item.setCostPriceAtSale(item.getCostPriceAtSale() != null ? item.getCostPriceAtSale() : product.getCostPrice());
                 calculateItemTotal(item);
                 sale.getSaleItem().add(item);
             }
         }
 
-        BigDecimal totalAmount = sale.getSaleItem().stream().map(SaleItem::getItemTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal itemsTotal = sale.getSaleItem().stream().map(SaleItem::getItemTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal cartDiscount = CartDiscountCalculator.resolveDiscount(
+                itemsTotal, dto.getTotalDiscountPercent(), dto.getTotalDiscountAmount());
+
+        sale.setTotalDiscountPercent(dto.getTotalDiscountPercent());
+        sale.setTotalDiscountAmount(dto.getTotalDiscountAmount());
+
+        BigDecimal totalAmount = itemsTotal.subtract(cartDiscount);
         sale.setTotalAmount(totalAmount);
 
         if (dto.getPaidAmount() != null) {
@@ -209,6 +244,11 @@ public class SaleService {
 
         Sale savedSale = saleRepository.save(sale);
         recordSaleStockMovements(savedSale, "UPDATE");
+
+        Map<String, Object> newState = new HashMap<>();
+        newState.put("reference", savedSale.getReference());
+        newState.put("totalAmount", savedSale.getTotalAmount());
+        auditLogService.logChange("SALE", savedSale.getId(), "UPDATE", oldState, newState);
 
         return savedSale;
     }
@@ -224,11 +264,18 @@ public class SaleService {
                     if (!sale.isDeleted()) {
                         reverseSaleStockMovements(sale, "DELETE");
                     }
+                    Map<String, Object> oldState = new HashMap<>();
+                    oldState.put("reference", sale.getReference());
+                    oldState.put("totalAmount", sale.getTotalAmount());
+                    
                     sale.setDeleted(true);
                     sale.setDeletedById(userId);
                     sale.setDeletedDate(LocalDate.now());
                     sale.setDeletedTime(LocalTime.now());
-                    return saleRepository.save(sale);
+                    Sale savedSale = saleRepository.save(sale);
+                    
+                    auditLogService.logChange("SALE", savedSale.getId(), "DELETE", oldState, null);
+                    return savedSale;
                 })
                 .orElseThrow(() -> new RuntimeException("Sale not found with id " + id));
     }

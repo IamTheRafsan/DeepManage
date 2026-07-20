@@ -3,6 +3,7 @@ package com.digitalrangersbd.DeepManage.Repository;
 import com.digitalrangersbd.DeepManage.Dto.SupplierReportDto;
 import com.digitalrangersbd.DeepManage.Dto.SupplierReportSummaryDto;
 import com.digitalrangersbd.DeepManage.Entity.Purchase;
+import com.digitalrangersbd.DeepManage.Enum.PaymentStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -168,6 +169,13 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
     // Count purchases by date range
     long countByDeletedFalseAndPurchaseDateBetween(LocalDate startDate, LocalDate endDate);
 
+    @Query("""
+        SELECT COALESCE(SUM(p.totalAmount - p.paidAmount), 0)
+        FROM Purchase p
+        WHERE p.deleted = false AND p.paymentStatus <> :paid
+    """)
+    BigDecimal getTotalPurchaseDue(@Param("paid") PaymentStatus paid);
+
     //Filter Ui for Purchase Report
     @Query("""
         SELECT DISTINCT p
@@ -214,4 +222,6 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
             @Param("endDate") LocalDate endDate
     );
 
+
+    Page<Purchase> findByDeletedTrue(Pageable pageable);
 }
