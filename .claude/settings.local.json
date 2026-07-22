@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls -la /Users/wwzz/Downloads/proxyclawd 2>/dev/null | head -40; echo \"---PWD---\"; pwd)",
+      "Read(//Users/wwzz/Downloads/**)",
+      "Bash(flutter --version)",
+      "Bash(timeout 180 flutter analyze)",
+      "Bash(flutter analyze *)",
+      "Bash(sort -t: -k2 -rn)",
+      "Bash(timeout 500 dart run build_runner build --delete-conflicting-outputs)"
+    ]
+  }
+}

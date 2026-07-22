@@ -1,0 +1,153 @@
+package com.digitalrangersbd.DeepManage.Service;
+
+import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
+import com.digitalrangersbd.DeepManage.Dto.TrashItemDto;
+import com.digitalrangersbd.DeepManage.Entity.BaseEntity;
+import com.digitalrangersbd.DeepManage.Enum.Permission;
+import com.digitalrangersbd.DeepManage.JWT.UserContext;
+import com.digitalrangersbd.DeepManage.Repository.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class TrashService {
+
+    private final ProductRepository productRepository;
+    private final UserRepository userRepository;
+    private final WarehouseRepository warehouseRepository;
+    private final OutletRepository outletRepository;
+    private final CategoryRepository categoryRepository;
+    private final BrandRepository brandRepository;
+    private final PaymentTypeRepository paymentTypeRepository;
+    private final SaleRepository saleRepository;
+    private final PurchaseRepository purchaseRepository;
+    private final ExpenseRepository expenseRepository;
+    private final RoleAuthorization roleAuthorization;
+
+    private void checkViewPermission(String entityType) {
+        String userId = UserContext.getUserId();
+        Permission permission = switch (entityType) {
+            case "product" -> Permission.VIEW_PRODUCT;
+            case "user" -> Permission.VIEW_USER;
+            case "warehouse" -> Permission.VIEW_WAREHOUSE;
+            case "outlet" -> Permission.VIEW_OUTLET;
+            case "category" -> Permission.VIEW_CATEGORY;
+            case "brand" -> Permission.VIEW_BRAND;
+            case "payment-type" -> Permission.VIEW_PAYMENT_TYPE;
+            case "sale" -> Permission.VIEW_SALE;
+            case "purchase" -> Permission.VIEW_PURCHASE;
+            case "expense" -> Permission.VIEW_EXPENSE;
+            default -> throw new IllegalArgumentException("Unknown trash entity type: " + entityType);
+        };
+        if (!roleAuthorization.hasPermission(userId, permission)) {
+            throw new SecurityException("User does not have permission to view deleted " + entityType);
+        }
+    }
+
+    private void checkRestorePermission(String entityType) {
+        String userId = UserContext.getUserId();
+        Permission permission = switch (entityType) {
+            case "product" -> Permission.UPDATE_PRODUCT;
+            case "user" -> Permission.UPDATE_USER;
+            case "warehouse" -> Permission.UPDATE_WAREHOUSE;
+            case "outlet" -> Permission.UPDATE_OUTLET;
+            case "category" -> Permission.UPDATE_CATEGORY;
+            case "brand" -> Permission.UPDATE_BRAND;
+            case "payment-type" -> Permission.UPDATE_PAYMENT_TYPE;
+            case "sale" -> Permission.UPDATE_SALE;
+            case "purchase" -> Permission.UPDATE_PURCHASE;
+            case "expense" -> Permission.UPDATE_EXPENSE;
+            default -> throw new IllegalArgumentException("Unknown trash entity type: " + entityType);
+        };
+        if (!roleAuthorization.hasPermission(userId, permission)) {
+            throw new SecurityException("User does not have permission to restore " + entityType);
+        }
+    }
+
+    public Page<TrashItemDto> getDeleted(String entityType, Pageable pageable) {
+        checkViewPermission(entityType);
+        return switch (entityType) {
+            case "product" -> productRepository.findByDeletedTrue(pageable)
+                    .map(e -> toDto(e.getId().toString(), e.getName(), e));
+            case "user" -> userRepository.findByDeletedTrue(pageable)
+                    .map(e -> toDto(e.getUser_id(), (e.getFirstName() + " " + (e.getLastName() == null ? "" : e.getLastName())).trim(), e));
+            case "warehouse" -> warehouseRepository.findByDeletedTrue(pageable)
+                    .map(e -> toDto(e.getId().toString(), e.getName(), e));
+            case "outlet" -> outletRepository.findByDeletedTrue(pageable)
+                    .map(e -> toDto(e.getId().toString(), e.getName(), e));
+            case "category" -> categoryRepository.findByDeletedTrue(pageable)
+                    .map(e -> toDto(e.getId().toString(), e.getName(), e));
+            case "brand" -> brandRepository.findByDeletedTrue(pageable)
+                    .map(e -> toDto(e.getId().toString(), e.getName(), e));
+            case "payment-type" -> paymentTypeRepository.findByDeletedTrue(pageable)
+                    .map(e -> toDto(e.getId().toString(), e.getName(), e));
+            case "sale" -> saleRepository.findByDeletedTrue(pageable)
+                    .map(e -> toDto(e.getId().toString(), e.getReference(), e));
+            case "purchase" -> purchaseRepository.findByDeletedTrue(pageable)
+                    .map(e -> toDto(e.getId().toString(), e.getReference(), e));
+            case "expense" -> expenseRepository.findByDeletedTrue(pageable)
+                    .map(e -> toDto(e.getId().toString(), e.getName(), e));
+            default -> throw new IllegalArgumentException("Unknown trash entity type: " + entityType);
+        };
+    }
+
+    public void restore(String entityType, String id) {
+        checkRestorePermission(entityType);
+        BaseEntity entity = switch (entityType) {
+            case "product" -> productRepository.findById(Long.parseLong(id))
+                    .orElseThrow(() -> new RuntimeException("Product not found: " + id));
+            case "user" -> userRepository.findById(id)
+                    .orElseThrow(() -> new RuntimeException("User not found: " + id));
+            case "warehouse" -> warehouseRepository.findById(Long.parseLong(id))
+                    .orElseThrow(() -> new RuntimeException("Warehouse not found: " + id));
+            case "outlet" -> outletRepository.findById(Long.parseLong(id))
+                    .orElseThrow(() -> new RuntimeException("Outlet not found: " + id));
+            case "category" -> categoryRepository.findById(Long.parseLong(id))
+                    .orElseThrow(() -> new RuntimeException("Category not found: " + id));
+            case "brand" -> brandRepository.findById(Long.parseLong(id))
+                    .orElseThrow(() -> new RuntimeException("Brand not found: " + id));
+            case "payment-type" -> paymentTypeRepository.findById(Long.parseLong(id))
+                    .orElseThrow(() -> new RuntimeException("Payment type not found: " + id));
+            case "sale" -> saleRepository.findById(Long.parseLong(id))
+                    .orElseThrow(() -> new RuntimeException("Sale not found: " + id));
+            case "purchase" -> purchaseRepository.findById(Long.parseLong(id))
+                    .orElseThrow(() -> new RuntimeException("Purchase not found: " + id));
+            case "expense" -> expenseRepository.findById(Long.parseLong(id))
+                    .orElseThrow(() -> new RuntimeException("Expense not found: " + id));
+            default -> throw new IllegalArgumentException("Unknown trash entity type: " + entityType);
+        };
+
+        if (!entity.isDeleted()) {
+            throw new RuntimeException("Record is not deleted: " + entityType + "/" + id);
+        }
+
+        entity.setDeleted(false);
+        entity.setDeletedById(null);
+        entity.setDeletedByName(null);
+        entity.setDeletedDate(null);
+        entity.setDeletedTime(null);
+
+        switch (entityType) {
+            case "product" -> productRepository.save((com.digitalrangersbd.DeepManage.Entity.Product) entity);
+            case "user" -> userRepository.save((com.digitalrangersbd.DeepManage.Entity.User) entity);
+            case "warehouse" -> warehouseRepository.save((com.digitalrangersbd.DeepManage.Entity.Warehouse) entity);
+            case "outlet" -> outletRepository.save((com.digitalrangersbd.DeepManage.Entity.Outlet) entity);
+            case "category" -> categoryRepository.save((com.digitalrangersbd.DeepManage.Entity.Category) entity);
+            case "brand" -> brandRepository.save((com.digitalrangersbd.DeepManage.Entity.Brand) entity);
+            case "payment-type" -> paymentTypeRepository.save((com.digitalrangersbd.DeepManage.Entity.PaymentType) entity);
+            case "sale" -> saleRepository.save((com.digitalrangersbd.DeepManage.Entity.Sale) entity);
+            case "purchase" -> purchaseRepository.save((com.digitalrangersbd.DeepManage.Entity.Purchase) entity);
+            case "expense" -> expenseRepository.save((com.digitalrangersbd.DeepManage.Entity.Expense) entity);
+        }
+    }
+
+    private TrashItemDto toDto(String id, String displayName, BaseEntity e) {
+        return new TrashItemDto(id, displayName, e.getDeletedById(), e.getDeletedByName(),
+                e.getDeletedDate(), e.getDeletedTime());
+    }
+}
