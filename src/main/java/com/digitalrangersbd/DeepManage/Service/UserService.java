@@ -2,13 +2,24 @@ package com.digitalrangersbd.DeepManage.Service;
 
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.*;
+import com.digitalrangersbd.DeepManage.Entity.Account;
+import com.digitalrangersbd.DeepManage.Entity.Membership;
 import com.digitalrangersbd.DeepManage.Entity.Outlet;
 import com.digitalrangersbd.DeepManage.Entity.Role;
+import com.digitalrangersbd.DeepManage.Entity.Tenant;
 import com.digitalrangersbd.DeepManage.Entity.User;
 import com.digitalrangersbd.DeepManage.Entity.Warehouse;
+import com.digitalrangersbd.DeepManage.Enum.AccountStatus;
+import com.digitalrangersbd.DeepManage.Enum.MembershipStatus;
+import com.digitalrangersbd.DeepManage.Exception.BusinessValidationException;
+import com.digitalrangersbd.DeepManage.Exception.ResourceNotFoundException;
+import com.digitalrangersbd.DeepManage.JWT.TenantContext;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
+import com.digitalrangersbd.DeepManage.Repository.AccountRepository;
+import com.digitalrangersbd.DeepManage.Repository.MembershipRepository;
 import com.digitalrangersbd.DeepManage.Repository.OutletRepository;
 import com.digitalrangersbd.DeepManage.Repository.RoleRepository;
+import com.digitalrangersbd.DeepManage.Repository.TenantRepository;
 import com.digitalrangersbd.DeepManage.Repository.UserRepository;
 import com.digitalrangersbd.DeepManage.Repository.WarehouseRepository;
 import jdk.dynalink.linker.LinkerServices;
@@ -18,12 +29,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.swing.text.html.Option;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -43,13 +57,22 @@ public class UserService {
 
     private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository, RoleAuthorization roleAuthorization, RoleRepository roleRepository, WarehouseRepository warehouseRepository, OutletRepository outletRepository, PasswordEncoder passwordEncoder) {
+    private final AccountRepository accountRepository;
+
+    private final MembershipRepository membershipRepository;
+
+    private final TenantRepository tenantRepository;
+
+    public UserService(UserRepository userRepository, RoleAuthorization roleAuthorization, RoleRepository roleRepository, WarehouseRepository warehouseRepository, OutletRepository outletRepository, PasswordEncoder passwordEncoder, AccountRepository accountRepository, MembershipRepository membershipRepository, TenantRepository tenantRepository) {
         this.userRepository = userRepository;
         this.roleAuthorization = roleAuthorization;
         this.roleRepository = roleRepository;
         this.warehouseRepository = warehouseRepository;
         this.outletRepository = outletRepository;
         this.passwordEncoder = passwordEncoder;
+        this.accountRepository = accountRepository;
+        this.membershipRepository = membershipRepository;
+        this.tenantRepository = tenantRepository;
     }
 
     //Mapper for response
@@ -84,11 +107,24 @@ public class UserService {
         if (!roleAuthorization.hasCreateUserPermission(userId)) {
             throw new SecurityException("User does not have permission to create users");
         }
+        String loginEmail = dto.getEmail().trim().toLowerCase(Locale.ROOT);
         if (userRepository.existsByEmail(dto.getEmail())) {
-            throw new RuntimeException("Email already exists: " + dto.getEmail());
+            throw new BusinessValidationException("Email already exists: " + dto.getEmail());
         }
-        if (userRepository.existsByMobile(dto.getMobile())) {
-            throw new RuntimeException("Mobile already exists: " + dto.getMobile());
+        // Sign-in identities are platform-wide, so this second check is not
+        // redundant with the one above: that one only sees this business's own
+        // users, and an email already used by *another* business would otherwise
+        // get past it and die on the unique index as an opaque 500.
+        if (accountRepository.existsByEmailIgnoreCase(loginEmail)) {
+            throw new BusinessValidationException("Email already exists: " + dto.getEmail());
+        }
+        // Only a supplied mobile is checked for uniqueness. Mobile is optional
+        // on UserDto, and matching on null made the *second* user created
+        // without a phone number collide with the first, failing with the
+        // nonsensical "Mobile already exists: null".
+        if (dto.getMobile() != null && !dto.getMobile().isBlank()
+                && userRepository.existsByMobile(dto.getMobile())) {
+            throw new BusinessValidationException("Mobile already exists: " + dto.getMobile());
         } else {
             User user = new User();
 
@@ -147,9 +183,64 @@ public class UserService {
             user.setUpdated_date(LocalDate.now());
             user.setUpdated_time(LocalTime.now());
 
-            return userRepository.save(user);
+            User saved = userRepository.save(user);
+            provisionSignIn(saved, loginEmail, dto.getPassword(), roleSet);
+            return saved;
 
         }
+    }
+
+    /**
+     * Gives a newly created staff member a way to actually sign in.
+     *
+     * <p>Sign-in authenticates against {@code account}, and permissions are read
+     * from {@code membership} — the tenant-local {@code User} row is neither.
+     * Creating only the user row (all this method used to do) produced a person
+     * who existed in the business, appeared in its user list, and was rejected
+     * at {@code /auth/login} with "Email or password is incorrect", with no way
+     * to tell from the outside what was wrong.
+     *
+     * <p>The business is taken from {@link TenantContext} — that is, from the
+     * signed-in owner's own access token, already bound by the auth filter. It
+     * is deliberately not derived from the email address: an email domain says
+     * nothing about who owns it (anyone can sign up as {@code x@gmail.com}), and
+     * email is mutable while a tenant id must not be. The consequence is that
+     * whoever calls this endpoint decides which business the new person joins,
+     * which is exactly what {@code hasCreateUserPermission} above gates.
+     *
+     * <p>Roles are shared with the user row on purpose: {@code Role} is
+     * tenant-scoped, so a role granted here cannot leak across businesses, and
+     * keeping one set avoids a person whose menu and whose permissions disagree.
+     */
+    private void provisionSignIn(User user, String loginEmail, String rawPassword, Set<Role> roles) {
+        String tenantId = TenantContext.requireTenantId();
+        Tenant tenant = tenantRepository.findById(tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Business not found: " + tenantId));
+
+        Instant now = Instant.now();
+
+        Account account = new Account();
+        account.setAccountId(UUID.randomUUID().toString());
+        account.setEmail(loginEmail);
+        // Hashed independently of User.password. The two are not kept in sync by
+        // anything, and only this one is ever checked at sign-in.
+        account.setPasswordHash(passwordEncoder.encode(rawPassword));
+        account.setDisplayName((user.getFirstName() + " " + user.getLastName()).trim());
+        account.setStatus(AccountStatus.ACTIVE);
+        account.setEmailVerified(false);
+        account.setCreatedAt(now);
+        account.setUpdatedAt(now);
+        accountRepository.save(account);
+
+        Membership membership = new Membership();
+        membership.setAccount(account);
+        membership.setTenant(tenant);
+        membership.setUserId(user.getUser_id());
+        membership.setStatus(MembershipStatus.ACTIVE);
+        membership.setRoles(new HashSet<>(roles));
+        membership.setCreatedAt(now);
+        membership.setUpdatedAt(now);
+        membershipRepository.save(membership);
     }
 
     //Get all users
@@ -266,6 +357,8 @@ public class UserService {
                     user.setUpdated_date(LocalDate.now());
                     user.setUpdated_time(LocalTime.now());
 
+                    syncAccount(id, dto.getEmail(), dto.getPassword());
+
                     return userRepository.save(user);
                 })
                 .orElseThrow(() -> new RuntimeException("User not found with id " + id));
@@ -279,6 +372,12 @@ public class UserService {
         if(!roleAuthorization.hasDeleteUserPermission(userId)){
             throw new SecurityException("User does not have permission to delete users");
         }
+        // Deleting now withdraws sign-in as well, so deleting yourself would lock
+        // you out of your own business with no way back in — the shop may have no
+        // second owner to undo it.
+        if (id.equals(userId)) {
+            throw new BusinessValidationException("You cannot delete your own user.");
+        }
         return userRepository.findById(id)
                 .map(user -> {
                     User currentUser = userRepository.findById(userId)
@@ -290,19 +389,90 @@ public class UserService {
                     user.setDeletedDate(LocalDate.now());
                     user.setDeletedTime(LocalTime.now());
 
+                    // Withdraw the membership too. The deleted flag is only read
+                    // by this service's own queries; authentication goes through
+                    // membership, so without this a "deleted" person could still
+                    // sign in and keep working as if nothing had happened.
+                    // REVOKED rather than a row delete, so audit trails that name
+                    // them still resolve.
+                    membershipRepository.findForUserAndTenant(id, TenantContext.requireTenantId())
+                            .ifPresent(membership -> {
+                                membership.setStatus(MembershipStatus.REVOKED);
+                                membership.setUpdatedAt(Instant.now());
+                                membershipRepository.save(membership);
+                            });
+
                     return userRepository.save(user);
                 })
                 .orElseThrow(() -> new RuntimeException("User not found with id " + id));
 
     }
 
-    // Change password for logged-in user
+    /**
+     * Mirrors an email or password change onto the sign-in identity.
+     *
+     * <p>{@code /auth/login} reads {@code account.email} and
+     * {@code account.password_hash}; {@code User.email} and {@code User.password}
+     * are legacy columns that nothing authenticates against. Changing only the
+     * user row therefore looks like it worked and changes nothing about how the
+     * person signs in — the failure only shows up later, at the login screen.
+     *
+     * <p>Does nothing for a user with no membership. Those exist: rows created
+     * before sign-in provisioning was added, and the {@code null} user id that
+     * {@code Membership} still permits.
+     */
+    private void syncAccount(String userId, String newEmail, String newRawPassword) {
+        if (newEmail == null && newRawPassword == null) {
+            return;
+        }
+        Optional<Membership> membership = membershipRepository
+                .findForUserAndTenant(userId, TenantContext.requireTenantId());
+        if (membership.isEmpty()) {
+            return;
+        }
+        Account account = membership.get().getAccount();
+
+        if (newEmail != null) {
+            String normalised = newEmail.trim().toLowerCase(Locale.ROOT);
+            if (!normalised.equals(account.getEmail())) {
+                // Platform-wide, unlike the check the caller already did against
+                // this business's own users.
+                if (accountRepository.existsByEmailIgnoreCase(normalised)) {
+                    throw new BusinessValidationException("Email already exists: " + newEmail);
+                }
+                account.setEmail(normalised);
+            }
+        }
+        if (newRawPassword != null) {
+            account.setPasswordHash(passwordEncoder.encode(newRawPassword));
+        }
+        account.setUpdatedAt(Instant.now());
+        accountRepository.save(account);
+    }
+
+    /**
+     * Change password for the logged-in user.
+     *
+     * <p>Checked and written against {@code account}, not {@code User.password}.
+     * That column is not what sign-in reads, so the previous version verified
+     * the old password against a value the user had never typed and wrote the
+     * new one somewhere login would never look: the change appeared to succeed
+     * and the old password kept working. For a business owner it could not even
+     * get that far — registration stores an empty string there, so every attempt
+     * failed on "Current password is incorrect".
+     */
     public void changePassword(String userId, ChangePasswordDto dto) {
 
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        if (!passwordEncoder.matches(dto.getCurrentPassword(), user.getPassword())) {
+        Account account = membershipRepository
+                .findForUserAndTenant(userId, TenantContext.requireTenantId())
+                .map(Membership::getAccount)
+                .orElseThrow(() -> new BusinessValidationException(
+                        "This user has no sign-in account, so there is no password to change."));
+
+        if (!passwordEncoder.matches(dto.getCurrentPassword(), account.getPasswordHash())) {
             throw new RuntimeException("Current password is incorrect");
         }
 
@@ -310,7 +480,7 @@ public class UserService {
             throw new RuntimeException("New password and confirm password do not match");
         }
 
-        if (passwordEncoder.matches(dto.getNewPassword(), user.getPassword())) {
+        if (passwordEncoder.matches(dto.getNewPassword(), account.getPasswordHash())) {
             throw new RuntimeException("New password cannot be the same as current password");
         }
 
@@ -320,6 +490,11 @@ public class UserService {
 
         // Encode and set new password
         String encodedPassword = passwordEncoder.encode(dto.getNewPassword());
+        account.setPasswordHash(encodedPassword);
+        account.setUpdatedAt(Instant.now());
+        accountRepository.save(account);
+
+        // Kept in step so the two never disagree, though nothing reads it.
         user.setPassword(encodedPassword);
 
         // Update metadata

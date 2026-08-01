@@ -1,40 +1,69 @@
 package com.digitalrangersbd.DeepManage.Controller;
 
+import com.digitalrangersbd.DeepManage.Dto.AuthResponseDto;
 import com.digitalrangersbd.DeepManage.Dto.LoginDto;
-import com.digitalrangersbd.DeepManage.Dto.LoginResponseDto;
-import com.digitalrangersbd.DeepManage.JWT.JwtService;
+import com.digitalrangersbd.DeepManage.Dto.RegisterDto;
+import com.digitalrangersbd.DeepManage.Exception.AuthenticationFailedException;
 import com.digitalrangersbd.DeepManage.Service.LoginService;
+import com.digitalrangersbd.DeepManage.Service.RegistrationService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
+/**
+ * Registration and sign-in.
+ *
+ * <p>Both endpoints sit under {@code /auth/**}, which the security config
+ * permits without authentication, and both end with a tenant-scoped access
+ * token in hand. Nothing here reads an inbound token, so there is no bearer to
+ * validate — that is the filter chain's job everywhere else.
+ */
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
 
     private final LoginService loginService;
+    private final RegistrationService registrationService;
 
-    public AuthController(LoginService loginService) {
+    public AuthController(LoginService loginService, RegistrationService registrationService) {
         this.loginService = loginService;
+        this.registrationService = registrationService;
     }
 
+    /** Provisions a new business and signs the owner in immediately. */
+    @PostMapping("/register")
+    public ResponseEntity<AuthResponseDto> register(@Valid @RequestBody RegisterDto dto) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(registrationService.register(dto));
+    }
+
+    /**
+     * Verifies credentials and returns a token scoped to the caller's business.
+     *
+     * <p>Always {@code AUTHENTICATED} or an error — there is no intermediate
+     * outcome. One person belongs to one business, so there is never a list to
+     * choose from; the picker response and its companion select/switch
+     * endpoints were removed rather than left as an unreachable branch.
+     */
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginDto dto) {
-        try{
-            LoginResponseDto token = loginService.login(dto);
-            return ResponseEntity.ok(Map.of("token", token));
-        }
-        catch(RuntimeException e){
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", e.getMessage()));
-        }
-        catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(Map.of("error", "Login failed"));
-        }
-        //added a comment
+    public ResponseEntity<AuthResponseDto> login(@Valid @RequestBody LoginDto dto) {
+        return ResponseEntity.ok(loginService.login(dto));
     }
 
+    /**
+     * 401 rather than the 400 the old controller returned for every failure: the
+     * Flutter client already treats 401 as "clear the session and show login",
+     * and a rejected token should take that path.
+     */
+    @ExceptionHandler(AuthenticationFailedException.class)
+    public ResponseEntity<Map<String, String>> handleAuthFailure(AuthenticationFailedException e) {
+        return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                .body(Map.of("error", e.getMessage()));
+    }
 }

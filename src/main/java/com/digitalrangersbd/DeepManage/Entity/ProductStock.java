@@ -11,7 +11,7 @@ import java.time.LocalTime;
 
 @Entity
 @Table(name = "product_stock", uniqueConstraints = {
-        @UniqueConstraint(columnNames = {"product_id", "warehouse_id", "outlet_id"})
+        @UniqueConstraint(columnNames = {"tenant_id", "product_id", "warehouse_id", "outlet_id"})
 })
 @Setter
 @Getter
