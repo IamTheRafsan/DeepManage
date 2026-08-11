@@ -31,7 +31,7 @@ public class StockLedgerService {
 
     public Page<StockLedgerResponseDto> getLedger(Long productId, Long warehouseId, Long outletId, String transactionTypeStr, LocalDate fromDate, LocalDate toDate, String sourceReference, Pageable pageable) {
         String userId = UserContext.getUserId();
-        roleAuthorization.hasPermission(userId, Permission.VIEW_STOCK_REPORT);
+        roleAuthorization.requirePermission(userId, Permission.VIEW_STOCK_REPORT);
 
         StockTransactionType transactionType = null;
         if (transactionTypeStr != null && !transactionTypeStr.isEmpty()) {
@@ -58,7 +58,7 @@ public class StockLedgerService {
 
     public StockLedgerResponseDto getLedgerById(Long id) {
         String userId = UserContext.getUserId();
-        roleAuthorization.hasPermission(userId, Permission.VIEW_STOCK_REPORT);
+        roleAuthorization.requirePermission(userId, Permission.VIEW_STOCK_REPORT);
 
         StockLedger ledger = stockLedgerRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Stock Ledger entry not found"));

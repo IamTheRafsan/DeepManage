@@ -72,4 +72,23 @@ public interface MembershipRepository extends JpaRepository<Membership, Long> {
             @Param("tenantId") String tenantId);
 
     boolean existsByAccount_AccountIdAndTenant_TenantId(String accountId, String tenantId);
+
+    /**
+     * The people in this business who currently draw permissions from this role.
+     *
+     * <p>Restricted to {@code ACTIVE} on purpose. A revoked membership cannot
+     * authenticate at all, so a role it still references grants nothing and must
+     * not stand in the way of deleting that role — otherwise every staff member
+     * ever removed would permanently pin the role they used to hold.
+     */
+    @Query("""
+        SELECT m FROM Membership m
+        JOIN m.roles r
+        WHERE r.role_id = :roleId
+          AND m.tenant.tenantId = :tenantId
+          AND m.status = com.digitalrangersbd.DeepManage.Enum.MembershipStatus.ACTIVE
+    """)
+    List<Membership> findActiveHoldersOfRole(
+            @Param("roleId") String roleId,
+            @Param("tenantId") String tenantId);
 }

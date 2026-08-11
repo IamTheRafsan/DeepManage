@@ -2,6 +2,7 @@ package com.digitalrangersbd.DeepManage.Controller;
 
 import com.digitalrangersbd.DeepManage.Dto.AuthResponseDto;
 import com.digitalrangersbd.DeepManage.Dto.LoginDto;
+import com.digitalrangersbd.DeepManage.Dto.RefreshTokenDto;
 import com.digitalrangersbd.DeepManage.Dto.RegisterDto;
 import com.digitalrangersbd.DeepManage.Exception.AuthenticationFailedException;
 import com.digitalrangersbd.DeepManage.Service.LoginService;
@@ -54,6 +55,24 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponseDto> login(@Valid @RequestBody LoginDto dto) {
         return ResponseEntity.ok(loginService.login(dto));
+    }
+
+    /**
+     * Exchanges a refresh token for a fresh access token, without asking for the
+     * password again.
+     *
+     * <p>Unauthenticated, like the two above, and necessarily so: the caller
+     * reaches here precisely because the access token the filter chain would
+     * check has expired. The refresh token in the body is the credential.
+     *
+     * <p>A failure comes back as 401 via the handler below, which is the signal
+     * the client already treats as "clear the session and show login" — the
+     * correct outcome when a refresh token is expired, tampered with, or belongs
+     * to an account whose access has since been withdrawn.
+     */
+    @PostMapping("/refresh")
+    public ResponseEntity<AuthResponseDto> refresh(@Valid @RequestBody RefreshTokenDto dto) {
+        return ResponseEntity.ok(loginService.refresh(dto.getRefreshToken()));
     }
 
     /**

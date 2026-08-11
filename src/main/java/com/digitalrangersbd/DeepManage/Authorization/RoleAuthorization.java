@@ -47,6 +47,23 @@ public class RoleAuthorization {
                 .orElse(false);
     }
 
+    /**
+     * Denies the request unless the caller holds the permission.
+     *
+     * <p>Exists because {@link #hasPermission} returns a boolean, and a boolean
+     * can be ignored. Seven endpoints across the stock ledger and stock
+     * transfers did exactly that — they called the check, discarded the answer,
+     * and carried on — so anyone signed in could move and delete stock whatever
+     * their role said. Prefer this form wherever the only sensible response to
+     * {@code false} is a refusal: there is no way to call it and accidentally
+     * proceed.
+     */
+    public void requirePermission(String userId, Permission permissionToCheck) {
+        if (!hasPermission(userId, permissionToCheck)) {
+            throw new SecurityException(
+                    "User does not have " + permissionToCheck + " permission");
+        }
+    }
 
 
     //Check for creating new role

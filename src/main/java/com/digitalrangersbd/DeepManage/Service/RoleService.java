@@ -3,9 +3,13 @@ package com.digitalrangersbd.DeepManage.Service;
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.RoleDto;
 import com.digitalrangersbd.DeepManage.Dto.RoleUpdateDto;
+import com.digitalrangersbd.DeepManage.Entity.Membership;
 import com.digitalrangersbd.DeepManage.Entity.Role;
 import com.digitalrangersbd.DeepManage.Entity.User;
+import com.digitalrangersbd.DeepManage.Exception.BusinessValidationException;
+import com.digitalrangersbd.DeepManage.JWT.TenantContext;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
+import com.digitalrangersbd.DeepManage.Repository.MembershipRepository;
 import com.digitalrangersbd.DeepManage.Repository.RoleRepository;
 import com.digitalrangersbd.DeepManage.Repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -14,7 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -23,12 +29,14 @@ public class RoleService {
     private final RoleRepository roleRepository;
     private final RoleAuthorization roleAuthorization;
     private final UserRepository userRepository;
+    private final MembershipRepository membershipRepository;
 
-    public RoleService(RoleRepository roleRepository, RoleAuthorization roleAuthorization, UserRepository userRepository) {
+    public RoleService(RoleRepository roleRepository, RoleAuthorization roleAuthorization, UserRepository userRepository, MembershipRepository membershipRepository) {
 
         this.roleRepository = roleRepository;
         this.roleAuthorization = roleAuthorization;
         this.userRepository = userRepository;
+        this.membershipRepository = membershipRepository;
     }
 
     //Create new role
@@ -117,6 +125,17 @@ public class RoleService {
             throw new SecurityException("No permission to delete role.");
         }
 
+        // Deleting is a soft delete: the row survives, and so does every
+        // membership_role link pointing at it. Authorisation resolves
+        // permissions through those links and never looks at the deleted flag,
+        // so a "deleted" role kept granting everything it always had — to people
+        // an owner could no longer see holding it, because the role had
+        // disappeared from the role list. Refusing while anyone still holds it
+        // forces the reassignment that makes the deletion mean something, and
+        // incidentally stops an owner deleting the Owner role out from under
+        // themselves.
+        refuseIfStillAssigned(id);
+
         return roleRepository.findById(id)
                 .map(role -> {
                     User currentUser = userRepository.findById(userId)
@@ -133,5 +152,32 @@ public class RoleService {
                 .orElseThrow(() -> new RuntimeException("Role not found with id " + id));
     }
 
+    /**
+     * Refuses deletion while the role is someone's live source of permissions,
+     * naming who so the owner can act on it rather than guess.
+     */
+    private void refuseIfStillAssigned(String roleId) {
+        List<Membership> holders = membershipRepository
+                .findActiveHoldersOfRole(roleId, TenantContext.requireTenantId());
+        if (holders.isEmpty()) {
+            return;
+        }
+
+        String names = holders.stream()
+                .map(Membership::getUserId)
+                .filter(Objects::nonNull)
+                .map(userRepository::findById)
+                .flatMap(Optional::stream)
+                .map(u -> (u.getFirstName() + " " + (u.getLastName() == null ? "" : u.getLastName())).trim())
+                .sorted()
+                .limit(5)
+                .collect(Collectors.joining(", "));
+
+        throw new BusinessValidationException(
+                "This role is still assigned to " + holders.size()
+                        + (holders.size() == 1 ? " user" : " users")
+                        + (names.isBlank() ? "" : " (" + names + ")")
+                        + ". Move them to another role before deleting it.");
+    }
 
 }

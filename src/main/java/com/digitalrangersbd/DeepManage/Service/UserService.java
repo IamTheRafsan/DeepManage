@@ -323,6 +323,15 @@ public class UserService {
                             roleSet.add(role);
                         }
                         user.setRole(roleSet);
+                        // The line above alone changes nothing about what this
+                        // person may do. Every permission check reads
+                        // Membership.roles — JwtAuthFilter builds the request's
+                        // authorities from it and RoleAuthorization queries it
+                        // directly — and nothing anywhere reads User.role. So a
+                        // promotion or demotion that stopped here was reported as
+                        // saved, showed the new role in the user list, and left
+                        // the person with exactly the access they had before.
+                        syncMembershipRoles(id, roleSet);
                     }
 
                     //Update the warehosue
@@ -409,6 +418,30 @@ public class UserService {
     }
 
     /**
+     * Mirrors a role change onto the membership, which is what actually grants
+     * access.
+     *
+     * <p>{@code User.role} is the column the user list renders from;
+     * {@code Membership.roles} is the one authorisation reads. Keeping both is
+     * how a person's displayed role and their real permissions stay the same
+     * thing.
+     *
+     * <p>Does nothing for a user with no membership in this business — rows
+     * predating sign-in provisioning, and the {@code null} user id that
+     * {@code Membership} still permits. Those users cannot sign in, so there is
+     * no access to keep in step.
+     */
+    private void syncMembershipRoles(String userId, Set<Role> roles) {
+        membershipRepository
+                .findForUserAndTenant(userId, TenantContext.requireTenantId())
+                .ifPresent(membership -> {
+                    membership.setRoles(new HashSet<>(roles));
+                    membership.setUpdatedAt(Instant.now());
+                    membershipRepository.save(membership);
+                });
+    }
+
+    /**
      * Mirrors an email or password change onto the sign-in identity.
      *
      * <p>{@code /auth/login} reads {@code account.email} and
@@ -448,6 +481,67 @@ public class UserService {
         }
         account.setUpdatedAt(Instant.now());
         accountRepository.save(account);
+    }
+
+    /**
+     * Sets a staff member's password on their behalf.
+     *
+     * <p>The only way back in for someone who has forgotten theirs. There is no
+     * self-service reset — that needs an email channel this deployment does not
+     * have — so without this the shop's answer to a forgotten password was a
+     * database query. The code to write a new hash already existed in
+     * {@link #syncAccount}, but {@code UserUpdateDto.password} is {@code @Null},
+     * so no request could ever reach it.
+     *
+     * <p>No current password is asked for, since the point is that it is
+     * unknown; the authority is {@code UPDATE_USER} instead. That does mean
+     * anyone who can administer users can take over any account in the business,
+     * including the owner's. It is inherent to the feature rather than an
+     * oversight — a reset an administrator cannot perform is not a reset — and
+     * {@code UPDATE_USER} is already enough to rename someone's sign-in email,
+     * so the permission is not the place to draw a finer line.
+     *
+     * <p>Written to {@code account.password_hash}, which is what
+     * {@code /auth/login} checks. {@code User.password} is kept in step only so
+     * the two never disagree; nothing authenticates against it.
+     */
+    public void resetPassword(String targetUserId, ResetPasswordDto dto) {
+
+        String actorId = UserContext.getUserId();
+        if (!roleAuthorization.hasUpdateUserPermission(actorId)) {
+            throw new SecurityException("User does not have permission to reset passwords");
+        }
+
+        User target = userRepository.findById(targetUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id " + targetUserId));
+
+        // A deleted person's membership is REVOKED, so they cannot sign in
+        // whatever their password is. Handing back "password reset" for someone
+        // who still cannot get in would be a lie the owner only discovers when
+        // the new password is refused too.
+        if (target.isDeleted()) {
+            throw new BusinessValidationException(
+                    "This user has been deleted. Restore them before resetting their password.");
+        }
+
+        Account account = membershipRepository
+                .findForUserAndTenant(targetUserId, TenantContext.requireTenantId())
+                .map(Membership::getAccount)
+                .orElseThrow(() -> new BusinessValidationException(
+                        "This user has no sign-in account, so there is no password to reset."));
+
+        String encodedPassword = passwordEncoder.encode(dto.getNewPassword());
+        account.setPasswordHash(encodedPassword);
+        account.setUpdatedAt(Instant.now());
+        accountRepository.save(account);
+
+        target.setPassword(encodedPassword);
+        target.setUpdated_by_id(actorId);
+        userRepository.findById(actorId).ifPresent(actor ->
+                target.setUpdated_by_name((actor.getFirstName() + " " + actor.getLastName()).trim()));
+        target.setUpdated_date(LocalDate.now());
+        target.setUpdated_time(LocalTime.now());
+        userRepository.save(target);
     }
 
     /**

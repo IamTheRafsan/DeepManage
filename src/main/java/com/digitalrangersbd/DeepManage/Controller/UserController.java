@@ -1,6 +1,7 @@
 package com.digitalrangersbd.DeepManage.Controller;
 
 import com.digitalrangersbd.DeepManage.Dto.ChangePasswordDto;
+import com.digitalrangersbd.DeepManage.Dto.ResetPasswordDto;
 import com.digitalrangersbd.DeepManage.Dto.UserDataResponseDto;
 import com.digitalrangersbd.DeepManage.Dto.UserDto;
 import com.digitalrangersbd.DeepManage.Dto.UserUpdateDto;
@@ -119,6 +120,25 @@ public class UserController {
         } catch (RuntimeException e) {
             return ResponseEntity.notFound().build();
         }
+    }
+
+    /**
+     * Sets another user's password, for an administrator who has been told
+     * someone cannot get in.
+     *
+     * <p>Without a try/catch on purpose, like {@code /add} above:
+     * {@code GlobalExceptionHandler} turns SecurityException into 403,
+     * BusinessValidationException into 400 *carrying the message*, and a failed
+     * {@code @Valid} into 400 naming the field. The password rules are the
+     * interesting failure here — "must contain at least 8 characters, one
+     * uppercase…" is the whole feedback the person retyping needs, and a
+     * catch-all would replace it with an empty 400.
+     */
+    @PutMapping("/reset-password/{id}")
+    public ResponseEntity<?> resetPassword(@PathVariable String id,
+                                           @Valid @RequestBody ResetPasswordDto dto) {
+        userService.resetPassword(id, dto);
+        return ResponseEntity.ok(Map.of("message", "Password reset successfully"));
     }
 
     //Change Password for logged in user

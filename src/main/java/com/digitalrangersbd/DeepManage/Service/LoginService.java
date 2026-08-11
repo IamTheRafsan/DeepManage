@@ -9,6 +9,7 @@ import com.digitalrangersbd.DeepManage.Entity.Membership;
 import com.digitalrangersbd.DeepManage.Entity.Role;
 import com.digitalrangersbd.DeepManage.Entity.Tenant;
 import com.digitalrangersbd.DeepManage.Entity.User;
+import com.digitalrangersbd.DeepManage.Enum.TokenType;
 import com.digitalrangersbd.DeepManage.Exception.AuthenticationFailedException;
 import com.digitalrangersbd.DeepManage.JWT.JwtService;
 import com.digitalrangersbd.DeepManage.JWT.TenantContext;
@@ -87,6 +88,65 @@ public class LoginService {
 
         account.setLastLoginAt(Instant.now());
 
+        return authenticate(account, selectMembership(account));
+    }
+
+    /**
+     * Trades a refresh token for a new access token, so that an hour at the
+     * counter does not end in a login screen.
+     *
+     * <p>Access tokens last an hour, deliberately — that is what limits how long
+     * a revoked membership keeps working. Until this endpoint existed the refresh
+     * token handed out at sign-in could not be spent on anything, so the hour
+     * was simply the length of a session: every user was signed out on the hour,
+     * mid-sale, and had to type their password again.
+     *
+     * <p>Not a shortcut around the checks that sign-in makes. The account and
+     * the membership are re-read and re-tested here, so a person whose access
+     * was revoked, or whose business was suspended, in the last hour cannot
+     * refresh their way past it — which is the entire reason access tokens are
+     * short-lived in the first place.
+     *
+     * <p>A new refresh token comes back too, so someone using the app daily is
+     * never signed out. Nothing is stored server-side, so this is not a
+     * revocation mechanism: a stolen refresh token stays usable until it
+     * expires, and taking that away needs a persisted token store. What it does
+     * prevent is a stolen *access* token outliving the hour it was issued for.
+     */
+    @Transactional
+    public AuthResponseDto refresh(String refreshToken) {
+        if (refreshToken == null || refreshToken.isBlank()) {
+            throw new AuthenticationFailedException("A refresh token is required.");
+        }
+
+        // Signature, expiry and type in one check. The type matters as much as
+        // the other two: accepting an ACCESS token here would let a one-hour
+        // token be traded for a fresh one indefinitely, which is exactly the
+        // limit it was given.
+        if (!jwtService.isTokenOfType(refreshToken, TokenType.REFRESH)) {
+            throw new AuthenticationFailedException("Your session has expired. Please sign in again.");
+        }
+
+        String accountId = jwtService.extractAccountId(refreshToken);
+        Account account = accountId == null
+                ? null
+                : accountRepository.findById(accountId).orElse(null);
+
+        if (account == null || !account.isUsable()) {
+            throw new AuthenticationFailedException(
+                    "Your session is no longer valid. Please sign in again.");
+        }
+
+        return authenticate(account, selectMembership(account));
+    }
+
+    /**
+     * The business this account acts in. Shared by sign-in and refresh so that
+     * refreshing cannot outlive a revoked membership or a suspended business —
+     * if these two ever disagreed, refresh would become the way around the
+     * checks that sign-in makes.
+     */
+    private Membership selectMembership(Account account) {
         List<Membership> selectable = membershipRepository.findAllForAccount(account.getAccountId())
                 .stream()
                 .filter(Membership::isUsable)
@@ -116,7 +176,7 @@ public class LoginService {
                     account.getAccountId(), selectable.size());
         }
 
-        return authenticate(account, selectable.get(0));
+        return selectable.get(0);
     }
 
     /** Issues the tenant-scoped access token plus the profile the client renders. */
@@ -154,6 +214,18 @@ public class LoginService {
                 .map(r -> Map.of("id", r.getRole_id(), "name", r.getName()))
                 .collect(Collectors.toList());
 
+        // Flattened across roles, and deduplicated: someone with two roles that
+        // both grant VIEW_PRODUCT has that permission once, not twice. The app
+        // asks "may I?" of this list, and the answer is the union — holding a
+        // permission through any one role is enough, which is how the server
+        // decides too.
+        List<String> permissions = membership.getRoles().stream()
+                .flatMap(r -> r.getPermission().stream())
+                .map(Enum::name)
+                .distinct()
+                .sorted()
+                .collect(Collectors.toList());
+
         Optional<User> user = membership.getUserId() == null
                 ? Optional.empty()
                 : userRepository.findById(membership.getUserId());
@@ -170,7 +242,8 @@ public class LoginService {
                         u.getCity(),
                         u.getAddress(),
                         roleNames,
-                        roleDetails))
+                        roleDetails,
+                        permissions))
                 .orElseGet(() -> new UserResponseDto(
                         membership.getUserId(),
                         account.getDisplayName(),
@@ -178,7 +251,8 @@ public class LoginService {
                         account.getEmail(),
                         null, null, null, null, null,
                         roleNames,
-                        roleDetails));
+                        roleDetails,
+                        permissions));
     }
 
     /**

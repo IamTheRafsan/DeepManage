@@ -3,6 +3,7 @@ package com.digitalrangersbd.DeepManage.Controller;
 import com.digitalrangersbd.DeepManage.Dto.RoleDto;
 import com.digitalrangersbd.DeepManage.Dto.RoleUpdateDto;
 import com.digitalrangersbd.DeepManage.Entity.Role;
+import com.digitalrangersbd.DeepManage.Exception.BusinessValidationException;
 import com.digitalrangersbd.DeepManage.Service.RoleService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -80,6 +81,13 @@ public class RoleController {
             Role updatedRole = roleService.updateRole(id, dto);
             return ResponseEntity.status(HttpStatus.CREATED).body(updatedRole);
         }
+        // Ahead of the catch-all below, which reported "no permission to update
+        // role" as a 400. The Flutter client shows a 400 as a malformed-request
+        // error, so the one person who needed to be told they lack the
+        // permission was told their input was wrong instead.
+        catch (SecurityException e){
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
         catch (Exception e){
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
@@ -98,6 +106,12 @@ public class RoleController {
             }
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (BusinessValidationException e) {
+            // Must precede the RuntimeException catch below, which would
+            // otherwise report "this role is still assigned to 3 users" as if
+            // the role did not exist — hiding the one sentence that says what to
+            // do about it.
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.notFound().build();
         }
