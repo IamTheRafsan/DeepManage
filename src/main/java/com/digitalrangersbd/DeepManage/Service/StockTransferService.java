@@ -66,7 +66,7 @@ public class StockTransferService {
 
     public StockTransferResponseDto createStockTransfer(StockTransferDto dto) {
         String userId = UserContext.getUserId();
-        roleAuthorization.hasPermission(userId, Permission.CREATE_STOCK);
+        roleAuthorization.requirePermission(userId, Permission.CREATE_STOCK);
 
         String reference = dto.getReference();
         if (reference == null || reference.trim().isEmpty()) {
@@ -160,7 +160,7 @@ public class StockTransferService {
 
     public List<StockTransferResponseDto> getAllStockTransfers() {
         String userId = UserContext.getUserId();
-        roleAuthorization.hasPermission(userId, Permission.VIEW_STOCK);
+        roleAuthorization.requirePermission(userId, Permission.VIEW_STOCK);
 
         return stockTransferRepository.findByDeletedFalse().stream()
                 .map(this::mapToResponseDto)
@@ -169,7 +169,7 @@ public class StockTransferService {
 
     public StockTransferResponseDto getStockTransferById(Long id) {
         String userId = UserContext.getUserId();
-        roleAuthorization.hasPermission(userId, Permission.VIEW_STOCK);
+        roleAuthorization.requirePermission(userId, Permission.VIEW_STOCK);
 
         StockTransfer transfer = stockTransferRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Stock Transfer not found"));
@@ -183,7 +183,7 @@ public class StockTransferService {
 
     public StockTransferResponseDto updateStockTransfer(Long id, StockTransferUpdateDto dto) {
         String userId = UserContext.getUserId();
-        roleAuthorization.hasPermission(userId, Permission.UPDATE_STOCK);
+        roleAuthorization.requirePermission(userId, Permission.UPDATE_STOCK);
 
         StockTransfer transfer = stockTransferRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Stock Transfer not found"));
@@ -229,7 +229,7 @@ public class StockTransferService {
 
     public StockTransfer deleteStockTransfer(Long id) {
         String userId = UserContext.getUserId();
-        roleAuthorization.hasPermission(userId, Permission.DELETE_STOCK);
+        roleAuthorization.requirePermission(userId, Permission.DELETE_STOCK);
 
         StockTransfer transfer = stockTransferRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Stock Transfer not found"));

@@ -53,7 +53,12 @@ public class UserDto {
 
     private String address;
 
-    @NotNull(message = "Role not found")
+    // @NotEmpty, not @NotNull: the field is initialised to an empty set, so
+    // @NotNull can never fire — a request that omits roles entirely passes
+    // validation and creates someone who signs in successfully and then gets
+    // 403 on every endpoint, which reads as a broken app rather than a
+    // misconfigured account.
+    @NotEmpty(message = "At least one role is required")
     private Set<String> role_id = new HashSet<>();
 
     private Set<Long> warehouse = new HashSet<>();

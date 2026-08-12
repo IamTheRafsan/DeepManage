@@ -25,7 +25,7 @@ public class StockAdjustment extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, updatable = false)
+    @Column(nullable = false, updatable = false)
     private String reference;
 
     @ManyToOne(fetch = FetchType.LAZY)

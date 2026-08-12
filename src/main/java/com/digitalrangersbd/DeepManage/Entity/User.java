@@ -21,7 +21,7 @@ import java.util.Set;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "user")
+@Table(name = "`user`")
 @Setter
 @Getter
 @NoArgsConstructor
@@ -39,7 +39,7 @@ public class User extends BaseEntity {
     @Column
     private String lastName;
 
-    @Column(unique = true)
+    @Column
     private String email;
 
     @Column(nullable = false)
@@ -49,7 +49,7 @@ public class User extends BaseEntity {
     @Column(nullable = false)
     private Gender gender;
 
-    @Column(unique = true)
+    @Column
     private String mobile;
 
     @Column
@@ -116,34 +116,6 @@ public class User extends BaseEntity {
     @JsonIgnore
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<WeightWastage> user = new ArrayList<>();
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
-
-
 
     private String companyName;
     private String taxId;

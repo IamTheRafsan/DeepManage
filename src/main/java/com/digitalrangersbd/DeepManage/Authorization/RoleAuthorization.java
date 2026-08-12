@@ -1,43 +1,69 @@
 package com.digitalrangersbd.DeepManage.Authorization;
 
-import com.digitalrangersbd.DeepManage.Entity.Role;
-import com.digitalrangersbd.DeepManage.Entity.User;
+import com.digitalrangersbd.DeepManage.Entity.Membership;
 import com.digitalrangersbd.DeepManage.Enum.Permission;
-import com.digitalrangersbd.DeepManage.Repository.RoleRepository;
-import com.digitalrangersbd.DeepManage.Repository.UserRepository;
-import jakarta.servlet.ServletOutputStream;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.digitalrangersbd.DeepManage.JWT.TenantContext;
+import com.digitalrangersbd.DeepManage.Repository.MembershipRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-
+/**
+ * The permission check behind every controller.
+ *
+ * <p>Permissions are resolved from the caller's {@link Membership} in the
+ * <em>currently selected business</em>, not from the {@code User} row. Those are
+ * different questions once one login can belong to several businesses: reading
+ * roles off {@code User} would let someone who owns one shop act as an owner in
+ * another where they were only ever granted read access.
+ *
+ * <p>Every failure path denies. An unknown user, a request with no tenant bound,
+ * a revoked membership, or a suspended business all return {@code false} rather
+ * than throwing, so a gap in the lookup can only ever cost access — never grant
+ * it.
+ */
 @Service
 @Transactional
 public class RoleAuthorization {
 
-    @Autowired
-    private final RoleRepository roleRepository;
-    private final UserRepository userRepository;
+    private final MembershipRepository membershipRepository;
 
-    public RoleAuthorization(RoleRepository roleRepository, UserRepository userRepository) {
-        this.roleRepository = roleRepository;
-        this.userRepository = userRepository;
+    public RoleAuthorization(MembershipRepository membershipRepository) {
+        this.membershipRepository = membershipRepository;
     }
 
     //Look for permission in the database
     public boolean hasPermission(String userId, Permission permissionToCheck) {
-        if (userId == null) {
+        if (userId == null || permissionToCheck == null || !TenantContext.isScoped()) {
             return false;
         }
 
-        User user = userRepository.findByIdWithPermissions(userId)
-                .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
-
-        return user.getRole().stream()
-                .filter(role -> role.getPermission() != null)
-                .anyMatch(role -> role.getPermission().contains(permissionToCheck));
+        return membershipRepository
+                .findForUserAndTenant(userId, TenantContext.getTenantId())
+                .filter(membership -> membership.isUsable())
+                .map(membership -> membership.getRoles().stream()
+                        .map(role -> role.getPermission())
+                        .anyMatch(permissions -> permissions != null
+                                && permissions.contains(permissionToCheck)))
+                .orElse(false);
     }
 
+    /**
+     * Denies the request unless the caller holds the permission.
+     *
+     * <p>Exists because {@link #hasPermission} returns a boolean, and a boolean
+     * can be ignored. Seven endpoints across the stock ledger and stock
+     * transfers did exactly that — they called the check, discarded the answer,
+     * and carried on — so anyone signed in could move and delete stock whatever
+     * their role said. Prefer this form wherever the only sensible response to
+     * {@code false} is a refusal: there is no way to call it and accidentally
+     * proceed.
+     */
+    public void requirePermission(String userId, Permission permissionToCheck) {
+        if (!hasPermission(userId, permissionToCheck)) {
+            throw new SecurityException(
+                    "User does not have " + permissionToCheck + " permission");
+        }
+    }
 
 
     //Check for creating new role

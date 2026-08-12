@@ -31,7 +31,14 @@ public class UserUpdateDto {
     @Email
     private String email;
 
-    @Null
+    /**
+     * Rejected here on purpose — a password change is not part of editing a
+     * profile. {@code PUT /user/reset-password/{id}} (an administrator setting
+     * someone else's) and {@code PUT /user/change-password} (your own, with the
+     * current one) are the two ways to change it, and both are a deliberate act
+     * rather than a field that can ride along with a phone number edit.
+     */
+    @Null(message = "Use /user/reset-password to change a password")
     @Pattern(regexp = "^(?=.*[0-9])(?=.*[a-z])(?=.*[A-Z]).{8,}$", message = "Password must contain at least 8 characters, one uppercase, one lowercase, and one number")
     private String password;
 
