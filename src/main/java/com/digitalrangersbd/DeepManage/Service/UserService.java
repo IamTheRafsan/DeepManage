@@ -12,6 +12,7 @@ import com.digitalrangersbd.DeepManage.Entity.Warehouse;
 import com.digitalrangersbd.DeepManage.Enum.AccountStatus;
 import com.digitalrangersbd.DeepManage.Enum.MembershipStatus;
 import com.digitalrangersbd.DeepManage.Exception.BusinessValidationException;
+import com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException;
 import com.digitalrangersbd.DeepManage.Exception.ResourceNotFoundException;
 import com.digitalrangersbd.DeepManage.JWT.TenantContext;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
@@ -107,24 +108,14 @@ public class UserService {
         if (!roleAuthorization.hasCreateUserPermission(userId)) {
             throw new SecurityException("User does not have permission to create users");
         }
+
         String loginEmail = dto.getEmail().trim().toLowerCase(Locale.ROOT);
-        if (userRepository.existsByEmail(dto.getEmail())) {
-            throw new BusinessValidationException("Email already exists: " + dto.getEmail());
+        if (userRepository.existsByEmail(dto.getEmail()) || accountRepository.existsByEmailIgnoreCase(loginEmail)) {
+            throw new DuplicateResourceException("An account with email '" + dto.getEmail() + "' is already registered. Please use a different email.");
         }
-        // Sign-in identities are platform-wide, so this second check is not
-        // redundant with the one above: that one only sees this business's own
-        // users, and an email already used by *another* business would otherwise
-        // get past it and die on the unique index as an opaque 500.
-        if (accountRepository.existsByEmailIgnoreCase(loginEmail)) {
-            throw new BusinessValidationException("Email already exists: " + dto.getEmail());
-        }
-        // Only a supplied mobile is checked for uniqueness. Mobile is optional
-        // on UserDto, and matching on null made the *second* user created
-        // without a phone number collide with the first, failing with the
-        // nonsensical "Mobile already exists: null".
         if (dto.getMobile() != null && !dto.getMobile().isBlank()
                 && userRepository.existsByMobile(dto.getMobile())) {
-            throw new BusinessValidationException("Mobile already exists: " + dto.getMobile());
+            throw new DuplicateResourceException("A user with mobile number '" + dto.getMobile() + "' is already registered.");
         } else {
             User user = new User();
 
@@ -141,12 +132,11 @@ public class UserService {
             String encodedPassword = passwordEncoder.encode(dto.getPassword());
             user.setPassword(encodedPassword);
 
-
             //Getting the roles for user
             Set<Role> roleSet = new HashSet<>();
             for (String roleId : dto.getRole_id()) {
                 Role role = roleRepository.findById(roleId)
-                        .orElseThrow(() -> new RuntimeException("Role not found"));
+                        .orElseThrow(() -> new ResourceNotFoundException("Role not found with ID: " + roleId));
                 roleSet.add(role);
             }
             user.setRole(roleSet);
@@ -156,7 +146,7 @@ public class UserService {
                 Set<Warehouse> warehouseSet = new HashSet<>();
                 for (Long warehouseId : dto.getWarehouse()) {
                     Warehouse warehouse = warehouseRepository.findById(warehouseId)
-                            .orElseThrow(() -> new RuntimeException("Warehouse not found"));
+                            .orElseThrow(() -> new ResourceNotFoundException("Warehouse not found with ID: " + warehouseId));
                     warehouseSet.add(warehouse);
                 }
                 user.setWarehouse(warehouseSet);
@@ -167,7 +157,7 @@ public class UserService {
                 Set<Outlet> outletSet = new HashSet<>();
                 for (Long outletId : dto.getOutlet()) {
                     Outlet outlet = outletRepository.findById(outletId)
-                            .orElseThrow(() -> new RuntimeException("Outlet not found"));
+                            .orElseThrow(() -> new ResourceNotFoundException("Outlet not found with ID: " + outletId));
                     outletSet.add(outlet);
                 }
                 user.setOutlet(outletSet);

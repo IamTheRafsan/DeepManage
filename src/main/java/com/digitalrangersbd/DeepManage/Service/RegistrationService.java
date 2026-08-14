@@ -18,6 +18,7 @@ import com.digitalrangersbd.DeepManage.Enum.MembershipStatus;
 import com.digitalrangersbd.DeepManage.Enum.Permission;
 import com.digitalrangersbd.DeepManage.Enum.TenantStatus;
 import com.digitalrangersbd.DeepManage.Exception.AuthenticationFailedException;
+import com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException;
 import com.digitalrangersbd.DeepManage.JWT.JwtService;
 import com.digitalrangersbd.DeepManage.JWT.TenantContext;
 import com.digitalrangersbd.DeepManage.Repository.AccountRepository;
@@ -114,9 +115,8 @@ public class RegistrationService {
         String email = dto.getEmail().trim().toLowerCase(Locale.ROOT);
 
         if (accountRepository.findByEmailIgnoreCase(email).isPresent()) {
-            // Same message whether the email exists or not — prevents enumeration.
-            throw new AuthenticationFailedException(
-                    "Registration could not be completed. Try a different email address.");
+            throw new DuplicateResourceException(
+                    "An account with email '" + email + "' is already registered. Please sign in or use a different email.");
         }
 
         String tenantId = UUID.randomUUID().toString();
