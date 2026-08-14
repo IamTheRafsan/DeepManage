@@ -142,7 +142,7 @@ public class TrashService {
             case "user" -> {
                 com.digitalrangersbd.DeepManage.Entity.User u = (com.digitalrangersbd.DeepManage.Entity.User) entity;
                 userRepository.save(u);
-                membershipRepository.findForUserAndTenant(u.getUser_id(), TenantContext.requireTenantId())
+                membershipRepository.findByUserId(u.getUser_id())
                         .ifPresent(m -> {
                             m.setStatus(MembershipStatus.ACTIVE);
                             m.setUpdatedAt(Instant.now());

@@ -9,6 +9,7 @@ import com.digitalrangersbd.DeepManage.Entity.Membership;
 import com.digitalrangersbd.DeepManage.Entity.Role;
 import com.digitalrangersbd.DeepManage.Entity.Tenant;
 import com.digitalrangersbd.DeepManage.Entity.User;
+import com.digitalrangersbd.DeepManage.Enum.MembershipStatus;
 import com.digitalrangersbd.DeepManage.Enum.TokenType;
 import com.digitalrangersbd.DeepManage.Exception.AuthenticationFailedException;
 import com.digitalrangersbd.DeepManage.JWT.JwtService;
@@ -147,7 +148,20 @@ public class LoginService {
      * checks that sign-in makes.
      */
     private Membership selectMembership(Account account) {
-        List<Membership> selectable = membershipRepository.findAllForAccount(account.getAccountId())
+        List<Membership> memberships = membershipRepository.findAllForAccount(account.getAccountId());
+        for (Membership m : memberships) {
+            if (m.getStatus() == MembershipStatus.REVOKED && m.getUserId() != null) {
+                userRepository.findById(m.getUserId()).ifPresent(user -> {
+                    if (!user.isDeleted()) {
+                        m.setStatus(MembershipStatus.ACTIVE);
+                        m.setUpdatedAt(Instant.now());
+                        membershipRepository.save(m);
+                    }
+                });
+            }
+        }
+
+        List<Membership> selectable = memberships
                 .stream()
                 .filter(Membership::isUsable)
                 .sorted(Comparator.comparing(Membership::getCreatedAt,

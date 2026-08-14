@@ -73,6 +73,14 @@ public interface MembershipRepository extends JpaRepository<Membership, Long> {
 
     boolean existsByAccount_AccountIdAndTenant_TenantId(String accountId, String tenantId);
 
+    @Query("""
+        SELECT m FROM Membership m
+        JOIN FETCH m.tenant
+        LEFT JOIN FETCH m.roles r
+        WHERE m.userId = :userId
+    """)
+    Optional<Membership> findByUserId(@Param("userId") String userId);
+
     /**
      * The people in this business who currently draw permissions from this role.
      *
