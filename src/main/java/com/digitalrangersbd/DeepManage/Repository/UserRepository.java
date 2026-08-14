@@ -32,10 +32,12 @@ public interface UserRepository extends JpaRepository<User, String> {
     Page<User> findByDeleted(boolean deleted, Pageable pageable);
 
     @Query("SELECT u FROM User u WHERE u.deleted = :deleted " +
-           "AND (:searchQuery IS NULL OR LOWER(u.firstName) LIKE LOWER(CONCAT('%', :searchQuery, '%')) " +
-           "OR LOWER(u.lastName) LIKE LOWER(CONCAT('%', :searchQuery, '%')) " +
-           "OR LOWER(u.email) LIKE LOWER(CONCAT('%', :searchQuery, '%')) " +
-           "OR LOWER(u.mobile) LIKE LOWER(CONCAT('%', :searchQuery, '%')))")
+           "AND (:searchQuery IS NULL OR :searchQuery = '' " +
+           "OR LOWER(COALESCE(u.firstName, '')) LIKE LOWER(CONCAT('%', :searchQuery, '%')) " +
+           "OR LOWER(COALESCE(u.lastName, '')) LIKE LOWER(CONCAT('%', :searchQuery, '%')) " +
+           "OR LOWER(CONCAT(COALESCE(u.firstName, ''), ' ', COALESCE(u.lastName, ''))) LIKE LOWER(CONCAT('%', :searchQuery, '%')) " +
+           "OR LOWER(COALESCE(u.email, '')) LIKE LOWER(CONCAT('%', :searchQuery, '%')) " +
+           "OR LOWER(COALESCE(u.mobile, '')) LIKE LOWER(CONCAT('%', :searchQuery, '%')))")
     Page<User> searchUsers(@Param("searchQuery") String searchQuery, @Param("deleted") boolean deleted, Pageable pageable);
 
     @Query("SELECT u FROM User u " +
