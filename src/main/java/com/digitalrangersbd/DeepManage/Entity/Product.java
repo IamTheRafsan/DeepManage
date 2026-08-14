@@ -26,7 +26,7 @@ public class Product extends BaseEntity {
     @Column(nullable = false)
     private String name;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String code;
 
     @ManyToOne(fetch = FetchType.LAZY)
@@ -51,7 +51,7 @@ public class Product extends BaseEntity {
     @Column(precision = 19, scale = 3)
     private BigDecimal costPrice;
 
-    @Column(unique = true)
+    @Column
     private String barcode;
 
     @Enumerated(EnumType.STRING)

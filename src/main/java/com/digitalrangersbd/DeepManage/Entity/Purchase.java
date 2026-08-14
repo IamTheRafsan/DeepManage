@@ -39,7 +39,7 @@ public class Purchase extends BaseEntity {
     @JoinColumn(name = "warehouse_id")
     private Warehouse warehouse;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private String reference;
 
     @Column
