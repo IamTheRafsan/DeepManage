@@ -64,16 +64,16 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErrorResponse> handleDataIntegrityViolationException(DataIntegrityViolationException ex) {
-        log.warn("Data integrity violation", ex);
+        log.warn("Data integrity violation detail: ", ex);
         String cause = ex.getMostSpecificCause() != null ? ex.getMostSpecificCause().getMessage().toLowerCase(Locale.ROOT) : "";
         String fullMsg = ex.getMessage() != null ? ex.getMessage().toLowerCase(Locale.ROOT) : "";
         String combined = cause + " " + fullMsg;
 
-        String userMessage = "An account or business with this information is already registered. Please check your email or business name.";
+        String userMessage = "A database record constraint conflict occurred. Please check your details.";
 
-        if (combined.contains("email") || combined.contains("account") || combined.contains("user")) {
+        if (combined.contains("uk_accounts_email") || combined.contains("accounts_email") || (combined.contains("email") && (combined.contains("duplicate") || combined.contains("unique")))) {
             userMessage = "This email address is already registered. Please sign in or use a different email.";
-        } else if (combined.contains("tenant") || combined.contains("slug") || combined.contains("shop") || combined.contains("business")) {
+        } else if (combined.contains("uk_tenant_slug") || combined.contains("tenant_slug") || combined.contains("slug") || (combined.contains("business") && combined.contains("duplicate"))) {
             userMessage = "This business name is already registered. Please choose a different business name.";
         }
 
