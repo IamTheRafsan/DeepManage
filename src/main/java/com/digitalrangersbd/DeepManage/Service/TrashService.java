@@ -12,6 +12,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.digitalrangersbd.DeepManage.Enum.MembershipStatus;
+import com.digitalrangersbd.DeepManage.JWT.TenantContext;
+import java.time.Instant;
+
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -19,6 +23,7 @@ public class TrashService {
 
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
+    private final MembershipRepository membershipRepository;
     private final WarehouseRepository warehouseRepository;
     private final OutletRepository outletRepository;
     private final CategoryRepository categoryRepository;
@@ -134,7 +139,16 @@ public class TrashService {
 
         switch (entityType) {
             case "product" -> productRepository.save((com.digitalrangersbd.DeepManage.Entity.Product) entity);
-            case "user" -> userRepository.save((com.digitalrangersbd.DeepManage.Entity.User) entity);
+            case "user" -> {
+                com.digitalrangersbd.DeepManage.Entity.User u = (com.digitalrangersbd.DeepManage.Entity.User) entity;
+                userRepository.save(u);
+                membershipRepository.findForUserAndTenant(u.getUser_id(), TenantContext.requireTenantId())
+                        .ifPresent(m -> {
+                            m.setStatus(MembershipStatus.ACTIVE);
+                            m.setUpdatedAt(Instant.now());
+                            membershipRepository.save(m);
+                        });
+            }
             case "warehouse" -> warehouseRepository.save((com.digitalrangersbd.DeepManage.Entity.Warehouse) entity);
             case "outlet" -> outletRepository.save((com.digitalrangersbd.DeepManage.Entity.Outlet) entity);
             case "category" -> categoryRepository.save((com.digitalrangersbd.DeepManage.Entity.Category) entity);
