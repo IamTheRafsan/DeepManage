@@ -36,7 +36,9 @@ public class StockReportService {
 
     private void checkPermission() {
         String userId = UserContext.getUserId();
-        if (!roleAuthorization.hasViewStockReportPermission(userId)) {
+        if (!roleAuthorization.hasViewStockReportPermission(userId)
+                && !roleAuthorization.hasViewProductPermission(userId)
+                && !roleAuthorization.hasViewStockAdjustmentPermission(userId)) {
             throw new SecurityException("User does not have permission to view stock reports.");
         }
     }

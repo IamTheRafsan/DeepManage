@@ -255,7 +255,7 @@ public class UserService {
     public Optional<UserDataResponseDto> getUserById(String id) {
 
         String userId = UserContext.getUserId();
-        if (!roleAuthorization.hasViewUserPermission(userId)) {
+        if (!id.equals(userId) && !roleAuthorization.hasViewUserPermission(userId)) {
             throw new SecurityException("User does not have permission to view users");
         } else {
             return userRepository.findById(id)
