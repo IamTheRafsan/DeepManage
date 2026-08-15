@@ -82,9 +82,9 @@ public class RoleService {
     public Optional<Role> getRolesById(String id) {
 
         String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasViewRolePermission(userId)){
-            throw new SecurityException("User does not have the permission to view role.");
-        }
+//        if(!roleAuthorization.hasViewRolePermission(userId)){
+//            throw new SecurityException("User does not have the permission to view role.");
+//        }
 
         return roleRepository.findById(id);
     }
