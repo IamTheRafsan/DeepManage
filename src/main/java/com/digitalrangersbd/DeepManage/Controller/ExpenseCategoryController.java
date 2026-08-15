@@ -26,15 +26,15 @@ public class ExpenseCategoryController {
 
     //Create new expense category
     @PostMapping("/add")
-    public ResponseEntity<ExpenseCategory> createExpenseCategory(@Valid @RequestBody ExpenseCategoryDto dto){
+    public ResponseEntity<?> createExpenseCategory(@Valid @RequestBody ExpenseCategoryDto dto){
 
         try{
             ExpenseCategory expenseCategory = expenseCategoryService.createExpenseCategory(dto);
             return ResponseEntity.status(HttpStatus.CREATED).body(expenseCategory);
         }catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }catch (RuntimeException e){
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }catch (com.digitalrangersbd.DeepManage.Exception.BusinessValidationException | com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException e){
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new com.digitalrangersbd.DeepManage.GlobalExceptionHandler.ErrorResponse(HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), e.getMessage(), java.time.LocalDateTime.now().toString()));
         } catch (Exception e){
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
@@ -71,13 +71,15 @@ public class ExpenseCategoryController {
 
     //Update expense category
     @PutMapping("/update/{id}")
-    public ResponseEntity<ExpenseCategory> updateExpenseCategory(@PathVariable Long id, @Valid @RequestBody ExpenseCategoryUpdateDto dto){
+    public ResponseEntity<?> updateExpenseCategory(@PathVariable Long id, @Valid @RequestBody ExpenseCategoryUpdateDto dto){
 
         try{
             ExpenseCategory expenseCategory = expenseCategoryService.updateExpenseCategory(id, dto);
             return ResponseEntity.status(HttpStatus.CREATED).body(expenseCategory);
         } catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (com.digitalrangersbd.DeepManage.Exception.BusinessValidationException | com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException e){
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new com.digitalrangersbd.DeepManage.GlobalExceptionHandler.ErrorResponse(HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), e.getMessage(), java.time.LocalDateTime.now().toString()));
         } catch (Exception e){
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
@@ -85,7 +87,7 @@ public class ExpenseCategoryController {
 
     //Delete Expense Category
     @DeleteMapping("/delete/{id}")
-    public ResponseEntity<Void> deleteExpenseCategory(@PathVariable Long id){
+    public ResponseEntity<?> deleteExpenseCategory(@PathVariable Long id){
         try{
             ExpenseCategory deletedExpenseCategory = expenseCategoryService.deleteExpenseCategory(id);
 
@@ -97,6 +99,8 @@ public class ExpenseCategoryController {
             }
         }catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }catch (com.digitalrangersbd.DeepManage.Exception.BusinessValidationException e){
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new com.digitalrangersbd.DeepManage.GlobalExceptionHandler.ErrorResponse(HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), e.getMessage(), java.time.LocalDateTime.now().toString()));
         }
     }
 }

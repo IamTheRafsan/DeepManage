@@ -22,6 +22,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     List<Expense> findByDeletedFalseAndPaymentTypeId(Long paymentTypeId);
     List<Expense> findByDeletedFalseAndStatus(PaymentStatus status);
 
+    @Query("SELECT CASE WHEN COUNT(e) > 0 THEN true ELSE false END FROM Expense e WHERE e.category.id = :categoryId AND e.deleted = false")
+    boolean existsByCategoryIdAndDeletedFalse(@Param("categoryId") Long categoryId);
+
     //Query with filters
     @Query("SELECT DISTINCT e FROM Expense e " +
             "LEFT JOIN FETCH e.outlet " +
