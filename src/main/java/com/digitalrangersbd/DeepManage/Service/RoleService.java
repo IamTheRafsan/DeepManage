@@ -71,9 +71,9 @@ public class RoleService {
     public List<Role> getAllRoles() {
 
         String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasViewRolePermission(userId)){
-            throw new SecurityException("User does not have the permission to view role.");
-        }
+//        if(!roleAuthorization.hasViewRolePermission(userId)){
+//            throw new SecurityException("User does not have the permission to view role.");
+//        }
 
         return roleRepository.findByDeletedFalse();
     }
