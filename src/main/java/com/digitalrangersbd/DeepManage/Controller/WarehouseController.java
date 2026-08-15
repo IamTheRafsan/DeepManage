@@ -98,7 +98,7 @@ public class WarehouseController {
 
     //Delete Warehouse
     @DeleteMapping("/delete/{id}")
-    public ResponseEntity<Void> deleteWarehouse(@PathVariable Long id){
+    public ResponseEntity<?> deleteWarehouse(@PathVariable Long id){
         try{
             Warehouse deletedWarehouse = warehouseService.deleteWarehouse(id);
 
@@ -110,6 +110,15 @@ public class WarehouseController {
         }
         catch(SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        catch(com.digitalrangersbd.DeepManage.Exception.BusinessValidationException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new com.digitalrangersbd.DeepManage.GlobalExceptionHandler.ErrorResponse(
+                            HttpStatus.BAD_REQUEST.value(),
+                            HttpStatus.BAD_REQUEST.getReasonPhrase(),
+                            e.getMessage(),
+                            java.time.LocalDateTime.now().toString()
+                    ));
         }
         catch(Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();

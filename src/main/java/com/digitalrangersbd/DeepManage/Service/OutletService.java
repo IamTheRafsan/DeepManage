@@ -7,6 +7,7 @@ import com.digitalrangersbd.DeepManage.Dto.WarehouseDto;
 import com.digitalrangersbd.DeepManage.Dto.WarehouseUpdateDto;
 import com.digitalrangersbd.DeepManage.Entity.Outlet;
 import com.digitalrangersbd.DeepManage.Entity.Warehouse;
+import com.digitalrangersbd.DeepManage.Exception.BusinessValidationException;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.OutletRepository;
 import com.digitalrangersbd.DeepManage.Repository.WarehouseRepository;
@@ -52,6 +53,9 @@ public class OutletService {
             if(dto.getWarehouse_id() != null){
                 Warehouse warehouse = warehouseRepository.findById(dto.getWarehouse_id())
                         .orElseThrow(() -> new RuntimeException("Warehouse not found"));
+                if (warehouse.isDeleted()) {
+                    throw new BusinessValidationException("Cannot assign a deleted warehouse to an outlet");
+                }
                 outlet.setWarehouse(warehouse);
             }
 
@@ -115,6 +119,9 @@ public class OutletService {
                         if(dto.getWarehouse_id() != null){
                             Warehouse warehouse = warehouseRepository.findById(dto.getWarehouse_id())
                                     .orElseThrow(() -> new RuntimeException("Warehouse not found"));
+                            if (warehouse.isDeleted()) {
+                                throw new BusinessValidationException("Cannot assign a deleted warehouse to an outlet");
+                            }
                             outlet.setWarehouse(warehouse);
                         }
 

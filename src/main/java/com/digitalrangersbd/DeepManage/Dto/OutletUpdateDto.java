@@ -41,6 +41,8 @@ public class OutletUpdateDto {
     //@NotNull(message = "Outlet cannot be empty")
     private ActiveStatus status;
 
+    @com.fasterxml.jackson.annotation.JsonProperty("warehouse_id")
+    @com.fasterxml.jackson.annotation.JsonAlias({"warehouseId", "warehouse_id"})
     private Long warehouse_id;
 
     private LocalDate created_date;

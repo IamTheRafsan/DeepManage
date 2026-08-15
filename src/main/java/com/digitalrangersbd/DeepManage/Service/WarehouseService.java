@@ -7,6 +7,8 @@ import com.digitalrangersbd.DeepManage.Dto.WarehouseUpdateDto;
 import com.digitalrangersbd.DeepManage.Entity.User;
 import com.digitalrangersbd.DeepManage.Entity.Warehouse;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
+import com.digitalrangersbd.DeepManage.Exception.BusinessValidationException;
+import com.digitalrangersbd.DeepManage.Repository.OutletRepository;
 import com.digitalrangersbd.DeepManage.Repository.RoleRepository;
 import com.digitalrangersbd.DeepManage.Repository.UserRepository;
 import com.digitalrangersbd.DeepManage.Repository.WarehouseRepository;
@@ -26,11 +28,13 @@ public class WarehouseService {
     private final WarehouseRepository warehouseRepository;
     private final RoleAuthorization roleAuthorization;
     private final UserRepository userRepository;
+    private final OutletRepository outletRepository;
 
-    public WarehouseService(WarehouseRepository warehouseRepository, RoleRepository roleRepository, RoleService roleService, RoleAuthorization roleAuthorization, UserRepository userRepository) {
+    public WarehouseService(WarehouseRepository warehouseRepository, RoleRepository roleRepository, RoleService roleService, RoleAuthorization roleAuthorization, UserRepository userRepository, OutletRepository outletRepository) {
         this.warehouseRepository = warehouseRepository;
         this.roleAuthorization = roleAuthorization;
         this.userRepository = userRepository;
+        this.outletRepository = outletRepository;
     }
 
     //Create new warehouse
@@ -126,6 +130,9 @@ public class WarehouseService {
         String userId = UserContext.getUserId();
         if (!roleAuthorization.hasDeleteWarehousePermission(userId)){
             throw new SecurityException("User does not have the permission to delete warehouse");
+        }
+        if (outletRepository.existsByWarehouse_IdAndDeletedFalse(id)) {
+            throw new BusinessValidationException("Cannot delete warehouse because active outlets are linked to it. Please reassign or delete those outlets first.");
         }
         return warehouseRepository.findById(id)
                 .map(warehouse -> {

@@ -11,6 +11,9 @@ public interface OutletRepository extends JpaRepository<Outlet, Long> {
     boolean existsByEmail(String email);
     boolean existsByName(String name);
 
+    @org.springframework.data.jpa.repository.Query("SELECT CASE WHEN COUNT(o) > 0 THEN true ELSE false END FROM Outlet o WHERE o.warehouse.id = :warehouseId AND o.deleted = false")
+    boolean existsByWarehouse_IdAndDeletedFalse(@org.springframework.data.repository.query.Param("warehouseId") Long warehouseId);
+
 
     Page<Outlet> findByDeletedTrue(Pageable pageable);
 }
