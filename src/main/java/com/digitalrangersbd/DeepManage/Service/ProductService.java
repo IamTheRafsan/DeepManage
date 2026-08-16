@@ -6,6 +6,8 @@ import com.digitalrangersbd.DeepManage.Dto.ProductUpdateDto;
 import com.digitalrangersbd.DeepManage.Entity.Brand;
 import com.digitalrangersbd.DeepManage.Entity.Category;
 import com.digitalrangersbd.DeepManage.Entity.Product;
+import com.digitalrangersbd.DeepManage.Exception.BusinessValidationException;
+import com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.BrandRepository;
 import com.digitalrangersbd.DeepManage.Repository.CategoryRepository;
@@ -55,13 +57,16 @@ public class ProductService {
             throw new SecurityException("User do not have the permission to create product");
         }
         if (productRepository.existsByCode(dto.getCode())) {
-            throw new RuntimeException("The Product code already exits:"+ dto.getCode());
+            throw new DuplicateResourceException("Product code '" + dto.getCode() + "' already exists. Please use a different code.");
         }
         if (dto.getBrandId() != null && !brandRepository.existsById(dto.getBrandId())) {
-            throw new RuntimeException("Brand does not exist");
+            throw new BusinessValidationException("The selected brand does not exist. Please choose a valid brand.");
+        }
+        if (dto.getCategoryId() == null) {
+            throw new BusinessValidationException("Category is required. Please select a category.");
         }
         if (!categoryRepository.existsById(dto.getCategoryId())) {
-            throw new RuntimeException("Category does not exits");
+            throw new BusinessValidationException("The selected category does not exist. Please choose a valid category.");
         }
         else{
             Product product = new Product();
@@ -74,6 +79,9 @@ public class ProductService {
             if (dto.getPrice() != null) {
                 product.setPrice(dto.getPrice());
             }
+
+            // costPrice is required
+            product.setCostPrice(dto.getCostPrice());
 
             // Opening stock and minimum stock level (new fields)
             if (dto.getOpeningStock() != null) {
@@ -178,8 +186,8 @@ public class ProductService {
                                     .existsByCodeAndIdNot(dto.getCode(), product.getId());
 
                             if (codeExists) {
-                                throw new RuntimeException(
-                                        "The product code already exists: " + dto.getCode()
+                                throw new DuplicateResourceException(
+                                        "Product code '" + dto.getCode() + "' already exists. Please use a different code."
                                 );
                             }
                             product.setCode(dto.getCode());
@@ -188,14 +196,14 @@ public class ProductService {
                         //check if brand exists or not before updating
                         if(dto.getBrandId() != null){
                             Brand brand = brandRepository.findById(dto.getBrandId())
-                                    .orElseThrow(() -> new RuntimeException("Brand not found"));
+                                    .orElseThrow(() -> new BusinessValidationException("The selected brand does not exist. Please choose a valid brand."));
                             product.setBrand(brand);
                         }
 
                         //check if category exists or not before updating
                         if(dto.getCategoryId() != null){
                             Category category = categoryRepository.findById(dto.getCategoryId())
-                                    .orElseThrow(() -> new RuntimeException("Category not found"));
+                                    .orElseThrow(() -> new BusinessValidationException("The selected category does not exist. Please choose a valid category."));
                             product.setCategory(category);
                         }
 
@@ -205,6 +213,9 @@ public class ProductService {
                         if(dto.getPrice() != null) {
                             product.setPrice(dto.getPrice());
                         }
+
+                        // costPrice is required
+                        product.setCostPrice(dto.getCostPrice());
 
                         // Update new stock fields
                         if(dto.getOpeningStock() != null) {

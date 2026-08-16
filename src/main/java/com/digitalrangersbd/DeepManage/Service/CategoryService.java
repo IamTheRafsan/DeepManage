@@ -4,8 +4,11 @@ import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.CategoryDto;
 import com.digitalrangersbd.DeepManage.Dto.CategoryUpdateDto;
 import com.digitalrangersbd.DeepManage.Entity.Category;
+import com.digitalrangersbd.DeepManage.Exception.BusinessValidationException;
+import com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.CategoryRepository;
+import com.digitalrangersbd.DeepManage.Repository.ProductRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,12 +22,13 @@ import java.util.Optional;
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
-
     private final RoleAuthorization roleAuthorization;
+    private final ProductRepository productRepository;
 
-    public CategoryService(CategoryRepository categoryRepository, RoleAuthorization roleAuthorization) {
+    public CategoryService(CategoryRepository categoryRepository, RoleAuthorization roleAuthorization, ProductRepository productRepository) {
         this.categoryRepository = categoryRepository;
         this.roleAuthorization = roleAuthorization;
+        this.productRepository = productRepository;
     }
 
     //Add new category
@@ -37,9 +41,9 @@ public class CategoryService {
         else{
 
             if(categoryRepository.existsByCode(dto.getCode())){
-                throw new RuntimeException("Category code already exists: " + dto.getCode());
+                throw new DuplicateResourceException("Category code '" + dto.getCode() + "' already exists. Please use a different code.");
             } else if (categoryRepository.existsByName(dto.getName())) {
-                throw new RuntimeException("Category name already exists: " + dto.getName());
+                throw new DuplicateResourceException("Category name '" + dto.getName() + "' already exists. Please use a different name.");
             }
             else {
                 Category category = new Category();
@@ -94,14 +98,16 @@ public class CategoryService {
             return categoryRepository.findById(id)
                     .map(category -> {
                         if(dto.getCode() != null){
-                            if(categoryRepository.existsByCode(dto.getCode())){
-                                throw new RuntimeException("Category code already exists: " + dto.getCode());
+                            // Only check if code is actually different from current
+                            if(!dto.getCode().equals(category.getCode()) && categoryRepository.existsByCode(dto.getCode())){
+                                throw new DuplicateResourceException("Category code '" + dto.getCode() + "' already exists. Please use a different code.");
                             }
                             else category.setCode(dto.getCode());
                         }
                         if(dto.getName() != null){
-                            if(categoryRepository.existsByName(dto.getName())){
-                                throw new RuntimeException("Category code already exists: " + dto.getCode());
+                            // Only check if name is actually different from current
+                            if(!dto.getName().equals(category.getName()) && categoryRepository.existsByName(dto.getName())){
+                                throw new DuplicateResourceException("Category name '" + dto.getName() + "' already exists. Please use a different name.");
                             }
                             else category.setName(dto.getName());
                         }
@@ -123,6 +129,13 @@ public class CategoryService {
         if(!roleAuthorization.hasDeleteCategoryPermission(userId)){
             throw new SecurityException("User does not have permission to delete category");
         }
+
+        // Guard: prevent deletion if category is assigned to active products
+        boolean hasActiveProducts = !productRepository.findByDeletedFalseAndCategoryId(id).isEmpty();
+        if (hasActiveProducts) {
+            throw new BusinessValidationException("Cannot delete category because active products are assigned to it. Please reassign or delete those products first.");
+        }
+
         return categoryRepository.findById(id)
                 .map(category -> {
                     category.setDeleted(true);
@@ -132,6 +145,6 @@ public class CategoryService {
 
                     return categoryRepository.save(category);
                 })
-                .orElseThrow(() -> new RuntimeException("User not found with id " + id));
+                .orElseThrow(() -> new RuntimeException("Category not found with id " + id));
     }
 }

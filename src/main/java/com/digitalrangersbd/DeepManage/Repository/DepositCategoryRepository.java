@@ -7,5 +7,8 @@ import java.util.Optional;
 
 public interface DepositCategoryRepository extends JpaRepository<DepositCategory, Long> {
     boolean existsById(Long id);
-
+    boolean existsByNameAndDeletedFalse(String name);
+    boolean existsByNameAndDeletedTrue(String name);
+    boolean existsByNameAndDeletedFalseAndIdNot(String name, Long id);
+    boolean existsByNameAndDeletedTrueAndIdNot(String name, Long id);
 }

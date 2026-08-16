@@ -146,7 +146,7 @@ public class DepositService {
                         }
 
                         if(dto.getPaymentType() != null){
-                            PaymentType paymentType = paymentTypeRepository.findById(dto.getPaymentType().getId())
+                            PaymentType paymentType = paymentTypeRepository.findById(dto.getPaymentType())
                                     .orElseThrow(() -> new RuntimeException("Payment type does not exists"));
                             deposit.setPaymentType(paymentType);
                         }

@@ -31,7 +31,7 @@ public class DepositUpdateDto {
     @NotNull
     private PaymentStatus status;
 
-    private PaymentType paymentType;
+    private Long paymentType;
 
     private BigDecimal amount;
 

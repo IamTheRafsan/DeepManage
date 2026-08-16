@@ -4,12 +4,16 @@ package com.digitalrangersbd.DeepManage.Controller;
 import com.digitalrangersbd.DeepManage.Dto.ProductDto;
 import com.digitalrangersbd.DeepManage.Dto.ProductUpdateDto;
 import com.digitalrangersbd.DeepManage.Entity.Product;
+import com.digitalrangersbd.DeepManage.Exception.BusinessValidationException;
+import com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException;
+import com.digitalrangersbd.DeepManage.GlobalExceptionHandler.ErrorResponse;
 import com.digitalrangersbd.DeepManage.Service.ProductService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -30,15 +34,23 @@ public class ProductController {
 
     //Create new product
     @PostMapping("/add")
-    public ResponseEntity<Product> createProduct(@Valid @RequestBody ProductDto dto){
+    public ResponseEntity<?> createProduct(@Valid @RequestBody ProductDto dto){
 
         try{
             Product createdProduct = productService.createProduct(dto);
             return ResponseEntity.status(HttpStatus.CREATED).body(createdProduct);
         } catch (SecurityException e){
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                    new ErrorResponse(HttpStatus.FORBIDDEN.value(), HttpStatus.FORBIDDEN.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
+        } catch (DuplicateResourceException | BusinessValidationException e){
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                    new ErrorResponse(HttpStatus.CONFLICT.value(), HttpStatus.CONFLICT.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
         } catch (Exception e){
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
+                    new ErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR.value(), HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
         }
     }
 
@@ -89,31 +101,41 @@ public class ProductController {
 
     //Update Product
     @PutMapping("/update/{id}")
-    public ResponseEntity<Product> updateProduct(@PathVariable Long id, @RequestBody ProductUpdateDto dto){
+    public ResponseEntity<?> updateProduct(@PathVariable Long id, @RequestBody ProductUpdateDto dto){
 
         try{
             Product updatedProduct = productService.updateProduct(id, dto);
             return ResponseEntity.status(HttpStatus.CREATED).body(updatedProduct);
         }catch (SecurityException e){
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }catch (RuntimeException e){
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                    new ErrorResponse(HttpStatus.FORBIDDEN.value(), HttpStatus.FORBIDDEN.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
+        }catch (DuplicateResourceException | BusinessValidationException e){
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                    new ErrorResponse(HttpStatus.CONFLICT.value(), HttpStatus.CONFLICT.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
         } catch (Exception e){
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
+                    new ErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR.value(), HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
         }
     }
 
     //Delete Product
     @DeleteMapping("/delete/{id}")
-    public ResponseEntity<Void> deleteProduct(@PathVariable Long id){
+    public ResponseEntity<?> deleteProduct(@PathVariable Long id){
 
         try{
             Product deletedProduct = productService.deleteProduct(id);
             return ResponseEntity.noContent().build();
         } catch (SecurityException e){
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                    new ErrorResponse(HttpStatus.FORBIDDEN.value(), HttpStatus.FORBIDDEN.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
         }catch (Exception e){
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+                    new ErrorResponse(HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
         }
     }
 

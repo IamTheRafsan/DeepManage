@@ -4,8 +4,11 @@ import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.BrandDto;
 import com.digitalrangersbd.DeepManage.Dto.BrandUpdateDto;
 import com.digitalrangersbd.DeepManage.Entity.Brand;
+import com.digitalrangersbd.DeepManage.Exception.BusinessValidationException;
+import com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.BrandRepository;
+import com.digitalrangersbd.DeepManage.Repository.ProductRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,10 +23,12 @@ public class BrandService {
 
     private final BrandRepository brandRepository;
     private final RoleAuthorization roleAuthorization;
+    private final ProductRepository productRepository;
 
-    public BrandService(BrandRepository brandRepository, RoleAuthorization roleAuthorization) {
+    public BrandService(BrandRepository brandRepository, RoleAuthorization roleAuthorization, ProductRepository productRepository) {
         this.brandRepository = brandRepository;
         this.roleAuthorization = roleAuthorization;
+        this.productRepository = productRepository;
     }
 
     //Add new brand
@@ -36,9 +41,9 @@ public class BrandService {
         else{
 
             if(brandRepository.existsByCode(dto.getCode())){
-                throw new RuntimeException("Brand code already exists: " + dto.getCode());
+                throw new DuplicateResourceException("Brand code '" + dto.getCode() + "' already exists. Please use a different code.");
             } else if (brandRepository.existsByName(dto.getName())) {
-                throw new RuntimeException("Brand name already exists: " + dto.getName());
+                throw new DuplicateResourceException("Brand name '" + dto.getName() + "' already exists. Please use a different name.");
             }
             else {
                 Brand brand = new Brand();
@@ -93,14 +98,16 @@ public class BrandService {
             return brandRepository.findById(id)
                     .map(brand -> {
                         if(dto.getCode() != null){
-                            if(brandRepository.existsByCode(dto.getCode())){
-                                throw new RuntimeException("Brand code already exists: " + dto.getCode());
+                            // Only check if code is actually different from current
+                            if(!dto.getCode().equals(brand.getCode()) && brandRepository.existsByCode(dto.getCode())){
+                                throw new DuplicateResourceException("Brand code '" + dto.getCode() + "' already exists. Please use a different code.");
                             }
                             else brand.setCode(dto.getCode());
                         }
                         if(dto.getName() != null){
-                            if(brandRepository.existsByName(dto.getName())){
-                                throw new RuntimeException("Brand code already exists: " + dto.getCode());
+                            // Only check if name is actually different from current
+                            if(!dto.getName().equals(brand.getName()) && brandRepository.existsByName(dto.getName())){
+                                throw new DuplicateResourceException("Brand name '" + dto.getName() + "' already exists. Please use a different name.");
                             }
                             else brand.setName(dto.getName());
                         }
@@ -122,6 +129,13 @@ public class BrandService {
         if(!roleAuthorization.hasDeleteBrandPermission(userId)){
             throw new SecurityException("User does not have permission to delete brand");
         }
+
+        // Guard: prevent deletion if brand is assigned to active products
+        boolean hasActiveProducts = !productRepository.findByDeletedFalseAndBrandId(id).isEmpty();
+        if (hasActiveProducts) {
+            throw new BusinessValidationException("Cannot delete brand because active products are assigned to it. Please reassign or delete those products first.");
+        }
+
         return brandRepository.findById(id)
                 .map(brand -> {
                     brand.setDeleted(true);
@@ -131,6 +145,6 @@ public class BrandService {
 
                     return brandRepository.save(brand);
                 })
-                .orElseThrow(() -> new RuntimeException("User not found with id " + id));
+                .orElseThrow(() -> new RuntimeException("Brand not found with id " + id));
     }
 }

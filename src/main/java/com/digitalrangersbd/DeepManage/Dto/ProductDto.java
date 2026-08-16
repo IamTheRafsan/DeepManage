@@ -45,6 +45,7 @@ public class ProductDto {
     @NotNull(message = "Price is required.")
     private BigDecimal price;
 
+    @NotNull(message = "Cost price is required.")
     private BigDecimal costPrice;
 
     private String barcode;

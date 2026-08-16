@@ -23,15 +23,15 @@ public class DepositCategoryController {
 
     //Create new diposit category
     @PostMapping("/add")
-    public ResponseEntity<DepositCategory> createDepositCategory(@Valid @RequestBody DepositCategoryDto dto){
+    public ResponseEntity<?> createDepositCategory(@Valid @RequestBody DepositCategoryDto dto){
 
         try{
             DepositCategory dipositCategory = dipositCategoryService.createDepositCategory(dto);
             return ResponseEntity.status(HttpStatus.CREATED).body(dipositCategory);
         }catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }catch (RuntimeException e){
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }catch (com.digitalrangersbd.DeepManage.Exception.BusinessValidationException | com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException e){
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new com.digitalrangersbd.DeepManage.GlobalExceptionHandler.ErrorResponse(HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), e.getMessage(), java.time.LocalDateTime.now().toString()));
         } catch (Exception e){
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
@@ -68,13 +68,15 @@ public class DepositCategoryController {
 
     //Update diposit category
     @PutMapping("/update/{id}")
-    public ResponseEntity<DepositCategory> updateDepositCategory(@PathVariable Long id, @Valid @RequestBody DepositCategoryUpdateDto dto){
+    public ResponseEntity<?> updateDepositCategory(@PathVariable Long id, @Valid @RequestBody DepositCategoryUpdateDto dto){
 
         try{
             DepositCategory dipositCategory = dipositCategoryService.updateDepositCategory(id, dto);
             return ResponseEntity.status(HttpStatus.CREATED).body(dipositCategory);
         } catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (com.digitalrangersbd.DeepManage.Exception.BusinessValidationException | com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException e){
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new com.digitalrangersbd.DeepManage.GlobalExceptionHandler.ErrorResponse(HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), e.getMessage(), java.time.LocalDateTime.now().toString()));
         } catch (Exception e){
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
@@ -82,7 +84,7 @@ public class DepositCategoryController {
 
     //Delete Deposit Category
     @DeleteMapping("/delete/{id}")
-    public ResponseEntity<Void> deleteDepositCategory(@PathVariable Long id){
+    public ResponseEntity<?> deleteDepositCategory(@PathVariable Long id){
         try{
             DepositCategory deletedDepositCategory = dipositCategoryService.deleteDepositCategory(id);
 
@@ -94,6 +96,8 @@ public class DepositCategoryController {
             }
         }catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }catch (com.digitalrangersbd.DeepManage.Exception.BusinessValidationException e){
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new com.digitalrangersbd.DeepManage.GlobalExceptionHandler.ErrorResponse(HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), e.getMessage(), java.time.LocalDateTime.now().toString()));
         }
     }
 }
