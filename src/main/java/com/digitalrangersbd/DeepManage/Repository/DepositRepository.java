@@ -16,6 +16,8 @@ public interface DepositRepository extends JpaRepository<Deposit, Long> {
     @Query("SELECT CASE WHEN COUNT(d) > 0 THEN true ELSE false END FROM Deposit d WHERE d.category.id = :categoryId AND d.deleted = false")
     boolean existsByCategoryIdAndDeletedFalse(@Param("categoryId") Long categoryId);
 
+    List<Deposit> findByDeletedFalseAndPaymentTypeId(Long paymentTypeId);
+
     // ---- Profit & Loss Report queries ----
 
     // Total deposit amount (all-time)

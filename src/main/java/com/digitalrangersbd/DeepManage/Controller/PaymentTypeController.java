@@ -1,21 +1,23 @@
 package com.digitalrangersbd.DeepManage.Controller;
 
-import com.digitalrangersbd.DeepManage.Dto.OutletUpdateDto;
 import com.digitalrangersbd.DeepManage.Dto.PaymentTypeDto;
-import com.digitalrangersbd.DeepManage.Entity.Outlet;
 import com.digitalrangersbd.DeepManage.Entity.PaymentType;
+import com.digitalrangersbd.DeepManage.Exception.BusinessValidationException;
+import com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException;
+import com.digitalrangersbd.DeepManage.GlobalExceptionHandler.ErrorResponse;
 import com.digitalrangersbd.DeepManage.Service.PaymentTypeService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 
 @RestController
 @RequestMapping("/payment")
-public class  PaymentTypeController {
+public class PaymentTypeController {
 
     private final PaymentTypeService paymentTypeService;
 
@@ -23,100 +25,90 @@ public class  PaymentTypeController {
         this.paymentTypeService = paymentTypeService;
     }
 
-    //Create new payment
+    //Create new payment type
     @PostMapping("/add")
-    public ResponseEntity<PaymentType> createPaymentType(@Valid @RequestBody PaymentTypeDto dto){
-
+    public ResponseEntity<?> createPaymentType(@Valid @RequestBody PaymentTypeDto dto) {
         try {
-            PaymentType createdPaymentType = paymentTypeService.createPaymentType(dto);
-            return ResponseEntity.status(HttpStatus.CREATED).body(createdPaymentType);
-        }
-        catch(SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        catch(RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
-        }
-        catch(Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            PaymentType created = paymentTypeService.createPaymentType(dto);
+            return ResponseEntity.status(HttpStatus.CREATED).body(created);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                    new ErrorResponse(HttpStatus.FORBIDDEN.value(), HttpStatus.FORBIDDEN.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
+        } catch (DuplicateResourceException | BusinessValidationException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                    new ErrorResponse(HttpStatus.CONFLICT.value(), HttpStatus.CONFLICT.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
+                    new ErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR.value(), HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
         }
     }
 
-    //View Payment Type
+    //View all payment types
     @GetMapping("/view")
-    public ResponseEntity<List<PaymentType>> getAllPaymentType(){
-
-        try{
+    public ResponseEntity<List<PaymentType>> getAllPaymentType() {
+        try {
             return ResponseEntity.ok(paymentTypeService.getAllPaymentType());
-        }
-        catch(SecurityException e) {
+        } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        catch(RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
-        }
-        catch(Exception e) {
+        } catch (Exception e) {
             return ResponseEntity.ok(Collections.emptyList());
         }
     }
 
-    //View Payment Type by id
+    //View payment type by id
     @GetMapping("/view/{id}")
-    public ResponseEntity<PaymentType> getPaymentTypeById(@PathVariable Long id){
-
-        try{
+    public ResponseEntity<PaymentType> getPaymentTypeById(@PathVariable Long id) {
+        try {
             return ResponseEntity.of(paymentTypeService.getPaymentTypeById(id));
-        }
-        catch(SecurityException e) {
+        } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        catch(RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
-        }
-        catch(Exception e) {
+        } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 
-    //Update Payment Type
+    //Update payment type
     @PutMapping("/update/{id}")
-    public ResponseEntity<PaymentType> updatePaymentType(@PathVariable Long id, @Valid @RequestBody PaymentTypeDto dto){
-        try{
-            PaymentType paymentType = paymentTypeService.updatePaymentType(id, dto);
-            return ResponseEntity.status(HttpStatus.CREATED).body(paymentType);
-        }
-        catch(SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        catch(RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
-        }
-        catch(Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+    public ResponseEntity<?> updatePaymentType(@PathVariable Long id, @Valid @RequestBody PaymentTypeDto dto) {
+        try {
+            PaymentType updated = paymentTypeService.updatePaymentType(id, dto);
+            return ResponseEntity.status(HttpStatus.CREATED).body(updated);
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                    new ErrorResponse(HttpStatus.FORBIDDEN.value(), HttpStatus.FORBIDDEN.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
+        } catch (DuplicateResourceException | BusinessValidationException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(
+                    new ErrorResponse(HttpStatus.CONFLICT.value(), HttpStatus.CONFLICT.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
+                    new ErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR.value(), HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
         }
     }
 
-    //delete Payment Type
+    //Delete payment type
     @DeleteMapping("/delete/{id}")
-    public ResponseEntity<Boolean> deletePaymentType(@PathVariable Long id){
-        try{
-            PaymentType deletedPaymentType = paymentTypeService.deletePayment(id);
-            if(deletedPaymentType != null){
-                return ResponseEntity.noContent().build();
-            }
-            else{
-                return ResponseEntity.notFound().build();
-            }
+    public ResponseEntity<?> deletePaymentType(@PathVariable Long id) {
+        try {
+            paymentTypeService.deletePayment(id);
+            return ResponseEntity.noContent().build();
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                    new ErrorResponse(HttpStatus.FORBIDDEN.value(), HttpStatus.FORBIDDEN.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
+        } catch (BusinessValidationException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+                    new ErrorResponse(HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+                    new ErrorResponse(HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
         }
-        catch(SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
-        }
-        catch(RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
-        }
-        catch(Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
-        }
-
     }
 }
