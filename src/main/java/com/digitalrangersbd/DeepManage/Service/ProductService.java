@@ -39,13 +39,17 @@ public class ProductService {
     private final BrandRepository brandRepository;
     private final CategoryRepository categoryRepository;
     private final AuditLogService auditLogService;
+    private final com.digitalrangersbd.DeepManage.Repository.PurchaseItemRepository purchaseItemRepository;
+    private final com.digitalrangersbd.DeepManage.Repository.StockLedgerRepository stockLedgerRepository;
 
-    public ProductService(ProductRepository productRepository, RoleAuthorization roleAuthorization, BrandRepository brandRepository, CategoryRepository categoryRepository, AuditLogService auditLogService) {
+    public ProductService(ProductRepository productRepository, RoleAuthorization roleAuthorization, BrandRepository brandRepository, CategoryRepository categoryRepository, AuditLogService auditLogService, com.digitalrangersbd.DeepManage.Repository.PurchaseItemRepository purchaseItemRepository, com.digitalrangersbd.DeepManage.Repository.StockLedgerRepository stockLedgerRepository) {
         this.productRepository = productRepository;
         this.roleAuthorization = roleAuthorization;
         this.brandRepository = brandRepository;
         this.categoryRepository = categoryRepository;
         this.auditLogService = auditLogService;
+        this.purchaseItemRepository = purchaseItemRepository;
+        this.stockLedgerRepository = stockLedgerRepository;
     }
 
     //Create new product
@@ -146,7 +150,7 @@ public class ProductService {
             if (searchQuery != null && !searchQuery.trim().isEmpty()) {
                 return productRepository.searchProducts(searchQuery.trim(), showDeleted, pageable);
             }
-            return productRepository.findByDeleted(showDeleted, pageable);
+            return productRepository.findByDeletedOrderByIdDesc(showDeleted, pageable);
         }
     }
 
@@ -263,6 +267,10 @@ public class ProductService {
         if(!roleAuthorization.hasDeleteProductPermission(userId)){
             throw new SecurityException("User does not have the permission to delete product.");
         }
+        if (purchaseItemRepository.existsByProductId(id) || stockLedgerRepository.existsByProductId(id)) {
+            throw new BusinessValidationException("Cannot delete product because it has associated transaction history (Purchases, Sales, or Stock Adjustments).");
+        }
+
         return productRepository.findById(id)
                 .map(product -> {
                     Map<String, Object> oldState = new HashMap<>();

@@ -43,5 +43,6 @@ public interface StockLedgerRepository extends JpaRepository<StockLedger, Long> 
                                    @Param("toDate") LocalDate toDate,
                                    @Param("sourceReference") String sourceReference,
                                    Pageable pageable);
+    boolean existsByProductId(Long productId);
 }
 

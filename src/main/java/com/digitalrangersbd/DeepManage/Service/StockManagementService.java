@@ -60,8 +60,9 @@ public class StockManagementService {
             );
         }
 
-        // 6. Create ledger entry
+        // 6. Create and save ledger entry
         StockLedger ledger = createLedgerEntry(request, newBalance);
+        StockLedger savedLedger = stockLedgerRepository.save(ledger);
 
         // 7. Update stock with retry
         updateStockWithRetry(productStock, newBalance);
@@ -72,7 +73,7 @@ public class StockManagementService {
         // 9. Audit log
         auditLogService.logStockChange(request, productStock, newBalance);
 
-        return stockLedgerRepository.save(ledger);
+        return savedLedger;
     }
 
     private ProductStock getOrCreateProductStock(StockMovementRequest request) {
@@ -119,6 +120,14 @@ public class StockManagementService {
                 productStock.setLastUpdatedTime(LocalTime.now());
                 productStock.setLastUpdatedBy(UserContext.getUserId());
                 productStockRepository.save(productStock);
+
+                // Synchronize overall product stock on Product entity
+                Product p = productStock.getProduct();
+                if (p != null) {
+                    BigDecimal totalStock = stockLedgerRepository.calculateBalanceForLocation(p.getId(), null, null);
+                    p.setStock(totalStock.floatValue());
+                    productRepository.save(p);
+                }
                 return;
             } catch (OptimisticLockingFailureException e) {
                 attempt++;

@@ -37,6 +37,7 @@ public class StockLedger extends BaseEntity {
     private Outlet outlet;
 
     @Enumerated(EnumType.STRING)
+    @Column(length = 50)
     private StockTransactionType transactionType;
 
     @Column(precision = 19, scale = 3)

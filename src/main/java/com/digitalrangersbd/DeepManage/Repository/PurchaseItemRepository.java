@@ -10,4 +10,5 @@ import java.util.Optional;
 public interface PurchaseItemRepository extends JpaRepository<PurchaseItem, Long> {
 
     Optional<PurchaseItem> findByPurchaseAndProduct(Purchase purchase, Product product);
+    boolean existsByProductId(Long productId);
 }

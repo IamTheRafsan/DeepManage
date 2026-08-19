@@ -23,8 +23,14 @@ public class PurchaseReturnController {
     }
 
     @PostMapping("/add")
-    public ResponseEntity<PurchaseReturnResponseDto> createPurchaseReturn(@RequestBody PurchaseReturnDto dto) {
-        return ResponseEntity.ok(purchaseReturnService.createPurchaseReturn(dto));
+    public ResponseEntity<?> createPurchaseReturn(@RequestBody PurchaseReturnDto dto) {
+        try {
+            return ResponseEntity.ok(purchaseReturnService.createPurchaseReturn(dto));
+        } catch (com.digitalrangersbd.DeepManage.Exception.BusinessValidationException | IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(java.util.Collections.singletonMap("message", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(java.util.Collections.singletonMap("message", e.getMessage()));
+        }
     }
 
     @GetMapping("/view")

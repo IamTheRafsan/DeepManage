@@ -132,7 +132,11 @@ public class ProductController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
                     new ErrorResponse(HttpStatus.FORBIDDEN.value(), HttpStatus.FORBIDDEN.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
             );
-        }catch (Exception e){
+        } catch (BusinessValidationException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
+                    new ErrorResponse(HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
+        } catch (Exception e){
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(
                     new ErrorResponse(HttpStatus.BAD_REQUEST.value(), HttpStatus.BAD_REQUEST.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
             );

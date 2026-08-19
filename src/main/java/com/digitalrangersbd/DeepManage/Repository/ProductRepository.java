@@ -22,11 +22,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     List<Product> findByDeletedFalse();
     Page<Product> findByDeletedFalse(Pageable pageable);
 
-    Page<Product> findByDeleted(boolean deleted, Pageable pageable);
+    Page<Product> findByDeletedOrderByIdDesc(boolean deleted, Pageable pageable);
 
     @Query("SELECT p FROM Product p WHERE p.deleted = :deleted " +
            "AND (:searchQuery IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :searchQuery, '%')) " +
-           "OR LOWER(p.code) LIKE LOWER(CONCAT('%', :searchQuery, '%')))")
+           "OR LOWER(p.code) LIKE LOWER(CONCAT('%', :searchQuery, '%'))) " +
+           "ORDER BY p.updated_date DESC, p.updated_time DESC, p.id DESC")
     Page<Product> searchProducts(@Param("searchQuery") String searchQuery, @Param("deleted") boolean deleted, Pageable pageable);
 
     boolean existsByCodeAndIdNot(String code, Long id);

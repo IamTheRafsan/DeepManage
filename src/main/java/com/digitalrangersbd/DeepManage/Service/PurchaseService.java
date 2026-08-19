@@ -73,6 +73,10 @@ public class PurchaseService {
             throw new RuntimeException("Warehouse is required for stock addition.");
         }
 
+        if (dto.getReference() != null && purchaseRepository.existsByReference(dto.getReference())) {
+            throw new BusinessValidationException("Purchase reference '" + dto.getReference() + "' already exists. Please use a unique reference.");
+        }
+
         Purchase purchase = new Purchase();
         purchase.setReference(dto.getReference());
         purchase.setPurchaseDate(dto.getPurchaseDate());
@@ -234,7 +238,7 @@ public class PurchaseService {
                     StockTransactionType.PURCHASE,
                     purchase.getReference(),
                     "Purchase",
-                    suffix + "-" + item.getProduct().getId()
+                    suffix + "-" + purchase.getId() + "-" + item.getProduct().getId()
             );
         }
     }

@@ -3,6 +3,7 @@ package com.digitalrangersbd.DeepManage.Service;
 import com.digitalrangersbd.DeepManage.Dto.*;
 import com.digitalrangersbd.DeepManage.Entity.*;
 import com.digitalrangersbd.DeepManage.Enum.StockTransactionType;
+import com.digitalrangersbd.DeepManage.Exception.BusinessValidationException;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.PurchaseRepository;
 import com.digitalrangersbd.DeepManage.Repository.PurchaseReturnRepository;
@@ -57,6 +58,10 @@ public class PurchaseReturnService {
             throw new IllegalArgumentException("Purchase has no warehouse; cannot return stock.");
         }
 
+        if (dto.getReference() != null && !dto.getReference().trim().isEmpty() && purchaseReturnRepository.existsByReference(dto.getReference().trim())) {
+            throw new BusinessValidationException("Purchase return reference '" + dto.getReference() + "' already exists. Please use a unique reference.");
+        }
+
         PurchaseReturn purchaseReturn = new PurchaseReturn();
         purchaseReturn.setReference(dto.getReference());
         purchaseReturn.setPurchase(purchase);
@@ -84,11 +89,16 @@ public class PurchaseReturnService {
                 throw new IllegalArgumentException("Return quantity cannot be greater than purchased quantity.");
             }
 
+            BigDecimal unitPrice = purchaseItem.getPrice() != null ? purchaseItem.getPrice() : BigDecimal.ZERO;
+            if (purchaseItem.getItemTotal() != null && purchaseItem.getQuantity() > 0) {
+                unitPrice = purchaseItem.getItemTotal().divide(BigDecimal.valueOf(purchaseItem.getQuantity()), 2, java.math.RoundingMode.HALF_UP);
+            }
+
             PurchaseReturnItem returnItem = new PurchaseReturnItem();
             returnItem.setPurchaseReturn(purchaseReturn);
             returnItem.setPurchaseItem(purchaseItem);
             returnItem.setProduct(purchaseItem.getProduct());
-            returnItem.setPrice(purchaseItem.getPrice());
+            returnItem.setPrice(unitPrice);
             returnItem.setQuantity(itemDto.getQuantity());
 
             purchaseReturn.getPurchaseReturnItems().add(returnItem);
@@ -126,85 +136,17 @@ public class PurchaseReturnService {
     }
 
     public PurchaseReturnResponseDto updatePurchaseReturn(Long id, PurchaseReturnUpdateDto dto) {
-        String userId = UserContext.getUserId();
-        if (!roleAuthorization.hasUpdatePurchasePermission(userId)) {
-            throw new SecurityException("User does not have permission to update purchase return.");
-        }
-
-        PurchaseReturn purchaseReturn = purchaseReturnRepository.findById(id)
-                .filter(pr -> !pr.isDeleted())
-                .orElseThrow(() -> new IllegalArgumentException("Purchase return not found or has been deleted. ID: " + id));
-
-        if (dto.getReference() != null && !dto.getReference().equals(purchaseReturn.getReference()) &&
-                purchaseReturnRepository.existsByReferenceAndIdNot(dto.getReference(), id)) {
-            throw new IllegalArgumentException("Purchase return reference already exists.");
-        }
-
-        if (dto.getReference() != null) purchaseReturn.setReference(dto.getReference());
-        if (dto.getReturnDate() != null) purchaseReturn.setReturnDate(dto.getReturnDate());
-        if (dto.getReason() != null) purchaseReturn.setReason(dto.getReason());
-
-        purchaseReturn.setUpdated_date(LocalDate.now());
-        purchaseReturn.setUpdated_time(LocalTime.now());
-        purchaseReturn.setUpdated_by_id(userId);
-
-        if (dto.getItems() != null && !dto.getItems().isEmpty()) {
-            reverseReturnStockMovements(purchaseReturn, "UPDATE-REVERSE");
-            
-            purchaseReturn.getPurchaseReturnItems().clear();
-
-            Purchase purchase = purchaseReturn.getPurchase();
-            for (PurchaseReturnItemDto itemDto : dto.getItems()) {
-                PurchaseItem purchaseItem = purchase.getPurchaseItem().stream()
-                        .filter(pi -> pi.getId().equals(itemDto.getPurchaseItemId()))
-                        .findFirst()
-                        .orElseThrow(() -> new IllegalArgumentException("Purchase item not found in this purchase. PurchaseItem id: " + itemDto.getPurchaseItemId()));
-
-                if (itemDto.getQuantity() <= 0) {
-                    throw new IllegalArgumentException("Return quantity must be greater than zero.");
-                }
-                if (itemDto.getQuantity() > purchaseItem.getQuantity()) {
-                    throw new IllegalArgumentException("Return quantity cannot be greater than purchased quantity.");
-                }
-
-                PurchaseReturnItem returnItem = new PurchaseReturnItem();
-                returnItem.setPurchaseReturn(purchaseReturn);
-                returnItem.setPurchaseItem(purchaseItem);
-                returnItem.setProduct(purchaseItem.getProduct());
-                returnItem.setPrice(purchaseItem.getPrice());
-                returnItem.setQuantity(itemDto.getQuantity());
-
-                purchaseReturn.getPurchaseReturnItems().add(returnItem);
-            }
-        }
-
-        PurchaseReturn saved = purchaseReturnRepository.save(purchaseReturn);
-        
-        if (dto.getItems() != null && !dto.getItems().isEmpty()) {
-            recordReturnStockMovements(saved, "UPDATE");
-        }
-
-        return mapToResponseDto(saved);
+        throw new com.digitalrangersbd.DeepManage.Exception.BusinessValidationException(
+            "Purchase return records cannot be updated once created to maintain inventory and audit integrity. " +
+            "If an error occurred, please record a new Stock Adjustment."
+        );
     }
 
     public PurchaseReturn deletePurchaseReturn(Long id) {
-        String userId = UserContext.getUserId();
-        if (!roleAuthorization.hasDeletePurchasePermission(userId)) {
-            throw new SecurityException("User does not have permission to delete purchase return.");
-        }
-
-        PurchaseReturn purchaseReturn = purchaseReturnRepository.findById(id)
-                .filter(pr -> !pr.isDeleted())
-                .orElseThrow(() -> new IllegalArgumentException("Purchase return not found or already deleted. ID: " + id));
-
-        reverseReturnStockMovements(purchaseReturn, "DELETE");
-
-        purchaseReturn.setDeleted(true);
-        purchaseReturn.setDeletedDate(LocalDate.now());
-        purchaseReturn.setDeletedTime(LocalTime.now());
-        purchaseReturn.setDeletedById(userId);
-
-        return purchaseReturnRepository.save(purchaseReturn);
+        throw new com.digitalrangersbd.DeepManage.Exception.BusinessValidationException(
+            "Purchase return records cannot be deleted once created to maintain inventory and audit integrity. " +
+            "If an error occurred, please record a new Stock Adjustment."
+        );
     }
 
     private void recordReturnStockMovements(PurchaseReturn pr, String suffix) {
@@ -219,7 +161,7 @@ public class PurchaseReturnService {
                 StockTransactionType.PURCHASE_RETURN,
                 pr.getReference(),
                 "Purchase return",
-                suffix + "-" + item.getPurchaseItem().getId()
+                suffix + "-" + pr.getId() + "-" + item.getPurchaseItem().getId()
             );
         }
     }

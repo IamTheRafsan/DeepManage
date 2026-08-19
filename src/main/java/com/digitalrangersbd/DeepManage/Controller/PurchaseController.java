@@ -27,19 +27,19 @@ public class PurchaseController {
 
     //create new purchase
     @PostMapping("/add")
-    public ResponseEntity<Purchase> createPurchase(@Valid @RequestBody PurchaseDto dto){
+    public ResponseEntity<?> createPurchase(@Valid @RequestBody PurchaseDto dto){
         try{
             Purchase purchase = purchaseService.createPurchase(dto);
             return ResponseEntity.status(HttpStatus.CREATED).body(purchase);
         }
         catch(SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("message", e.getMessage()));
         }
         catch(RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Collections.singletonMap("message", e.getMessage()));
         }
         catch(Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.singletonMap("message", "An unexpected error occurred: " + e.getMessage()));
         }
     }
 
