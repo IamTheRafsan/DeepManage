@@ -80,8 +80,11 @@ public class ProductService {
                 product.setPrice(dto.getPrice());
             }
 
-            // costPrice is required
-            product.setCostPrice(dto.getCostPrice());
+            if (dto.getCostPrice() != null) {
+                product.setCostPrice(dto.getCostPrice());
+            } else {
+                product.setCostPrice(dto.getPrice() != null ? dto.getPrice() : BigDecimal.ZERO);
+            }
 
             // Opening stock and minimum stock level (new fields)
             if (dto.getOpeningStock() != null) {

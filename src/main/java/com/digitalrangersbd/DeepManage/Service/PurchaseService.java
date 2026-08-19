@@ -1,32 +1,34 @@
 package com.digitalrangersbd.DeepManage.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.PurchaseDto;
 import com.digitalrangersbd.DeepManage.Dto.PurchaseUpdateDto;
 import com.digitalrangersbd.DeepManage.Entity.*;
+import com.digitalrangersbd.DeepManage.Enum.PaymentStatus;
 import com.digitalrangersbd.DeepManage.Enum.StockTransactionType;
+import com.digitalrangersbd.DeepManage.Exception.BusinessValidationException;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.*;
 import com.digitalrangersbd.DeepManage.Util.CartDiscountCalculator;
 import com.digitalrangersbd.DeepManage.Util.LineItemCalculator;
 import com.digitalrangersbd.DeepManage.Util.PaymentStatusResolver;
 import com.digitalrangersbd.DeepManage.Util.StockMovementHelper;
-import org.springframework.stereotype.Service;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.util.List;
-import java.time.LocalTime;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Service
@@ -114,6 +116,10 @@ public class PurchaseService {
             }
             Product product = productRepository.findById(item.getProduct().getId())
                     .orElseThrow(() -> new RuntimeException("Product not found"));
+            
+            // Recalculate Product Cost Price using Weighted Average Costing (AVCO / WAC)
+            updateWeightedAverageCost(product, item.getQuantity(), item.getPrice());
+
             item.setProduct(product);
             item.setPurchase(purchase);
             calculateItemTotal(item);
@@ -126,7 +132,7 @@ public class PurchaseService {
                 itemsTotal, dto.getTotalDiscountPercent(), dto.getTotalDiscountAmount());
 
         purchase.setTotalDiscountPercent(dto.getTotalDiscountPercent());
-        purchase.setTotalDiscountAmount(dto.getTotalDiscountAmount());
+        purchase.setTotalDiscountAmount(cartDiscount);
 
         BigDecimal totalAmount = itemsTotal.subtract(cartDiscount);
         purchase.setTotalAmount(totalAmount);
@@ -146,6 +152,34 @@ public class PurchaseService {
         return savedPurchase;
     }
 
+    /**
+     * Weighted Average Costing (AVCO / WAC) formula:
+     * New Cost = ((Current Stock * Current Cost) + (New Purchase Qty * New Unit Price)) / (Current Stock + New Purchase Qty)
+     */
+    private void updateWeightedAverageCost(Product product, float newQty, BigDecimal newUnitPrice) {
+        if (newUnitPrice == null || newUnitPrice.compareTo(BigDecimal.ZERO) <= 0) {
+            return;
+        }
+
+        Float currentStockFloat = product.getStock();
+        double currentStock = (currentStockFloat != null && currentStockFloat > 0) ? currentStockFloat : 0.0;
+        BigDecimal currentCost = product.getCostPrice();
+
+        if (currentStock <= 0 || currentCost == null || currentCost.compareTo(BigDecimal.ZERO) <= 0) {
+            product.setCostPrice(newUnitPrice);
+        } else {
+            BigDecimal currentTotalValue = currentCost.multiply(BigDecimal.valueOf(currentStock));
+            BigDecimal newPurchaseValue = newUnitPrice.multiply(BigDecimal.valueOf(newQty));
+            double totalStock = currentStock + newQty;
+
+            BigDecimal newAverageCost = currentTotalValue.add(newPurchaseValue)
+                    .divide(BigDecimal.valueOf(totalStock), 2, RoundingMode.HALF_UP);
+
+            product.setCostPrice(newAverageCost);
+        }
+        productRepository.save(product);
+    }
+
     public Page<Purchase> getAllPurchase(Pageable pageable) {
         String userId = UserContext.getUserId();
         if (!roleAuthorization.hasViewPurchasePermission(userId)) {
@@ -163,120 +197,17 @@ public class PurchaseService {
     }
 
     public Purchase updatePurchase(Long id, PurchaseUpdateDto dto) {
-        String userId = UserContext.getUserId();
-        if (!roleAuthorization.hasUpdatePurchasePermission(userId)) {
-            throw new SecurityException("User does not have the permission to update purchase");
-        }
-
-        Purchase purchase = purchaseRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Purchase id not found" + id));
-
-        if (purchase.isDeleted()) {
-            throw new RuntimeException("Cannot update a deleted purchase.");
-        }
-
-        Map<String, Object> oldState = new HashMap<>();
-        oldState.put("reference", purchase.getReference());
-        oldState.put("totalAmount", purchase.getTotalAmount());
-
-        reversePurchaseStockMovements(purchase, "UPDATE-REVERSE");
-
-        if (dto.getReference() != null) purchase.setReference(dto.getReference());
-        if (dto.getPurchaseDate() != null) purchase.setPurchaseDate(dto.getPurchaseDate());
-        purchase.setUpdated_date(LocalDate.now());
-        purchase.setUpdated_time(LocalTime.now());
-        purchase.setUpdated_by_id(userId);
-
-        if (dto.getSupplier() != null) {
-            User supplier = userRepository.findById(dto.getSupplier())
-                    .orElseThrow(() -> new RuntimeException("Supplier not found"));
-            purchase.setSupplier(supplier);
-        }
-
-        if (dto.getPurchasedBy() != null) {
-            User purchasedBy = userRepository.findById(dto.getPurchasedBy())
-                    .orElseThrow(() -> new RuntimeException("Purchased By id not found"));
-            purchase.setPurchasedBy(purchasedBy);
-        }
-
-        if (dto.getWarehouse() != null) {
-            Warehouse warehouse = warehouseRepository.findById(dto.getWarehouse())
-                    .orElseThrow(() -> new RuntimeException("Warehouse not found"));
-            purchase.setWarehouse(warehouse);
-        }
-
-        if (dto.getPaymentType() != null) {
-            PaymentType paymentType = paymentTypeRepository.findById(dto.getPaymentType())
-                    .orElseThrow(() -> new RuntimeException("Payment type not found"));
-            purchase.setPaymentType(paymentType);
-        }
-
-        if (dto.getPurchaseItem() != null) {
-            purchase.getPurchaseItem().clear();
-            for (PurchaseItem item : dto.getPurchaseItem()) {
-                Product product = productRepository.findById(item.getProduct().getId())
-                        .orElseThrow(() -> new RuntimeException("Product with ID " + item.getProduct().getId() + " not found."));
-                item.setPurchase(purchase);
-                item.setProduct(product);
-                calculateItemTotal(item);
-                purchase.getPurchaseItem().add(item);
-            }
-        }
-
-        BigDecimal itemsTotal = purchase.getPurchaseItem().stream().map(PurchaseItem::getItemTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        BigDecimal cartDiscount = CartDiscountCalculator.resolveDiscount(
-                itemsTotal, dto.getTotalDiscountPercent(), dto.getTotalDiscountAmount());
-
-        purchase.setTotalDiscountPercent(dto.getTotalDiscountPercent());
-        purchase.setTotalDiscountAmount(dto.getTotalDiscountAmount());
-
-        BigDecimal totalAmount = itemsTotal.subtract(cartDiscount);
-        purchase.setTotalAmount(totalAmount);
-
-        if (dto.getPaidAmount() != null) {
-            purchase.setPaidAmount(dto.getPaidAmount());
-        }
-        purchase.setPaymentStatus(PaymentStatusResolver.resolve(
-                totalAmount, purchase.getPaidAmount(), dto.getPaymentStatus() != null ? dto.getPaymentStatus() : purchase.getPaymentStatus()
-        ));
-
-        Purchase savedPurchase = purchaseRepository.save(purchase);
-        recordPurchaseStockMovements(savedPurchase, "UPDATE");
-
-        Map<String, Object> newState = new HashMap<>();
-        newState.put("reference", savedPurchase.getReference());
-        newState.put("totalAmount", savedPurchase.getTotalAmount());
-        auditLogService.logChange("PURCHASE", savedPurchase.getId(), "UPDATE", oldState, newState);
-
-        return savedPurchase;
+        throw new BusinessValidationException(
+            "Editing completed purchases is disabled to maintain Weighted Average Costing and stock integrity. " +
+            "Please use Purchase Return, Weight Loss, Weight Wastage, or Stock Adjustment instead."
+        );
     }
 
     public Purchase deletePurchase(Long id) {
-        String userId = UserContext.getUserId();
-        if (!roleAuthorization.hasDeletePurchasePermission(userId)) {
-            throw new SecurityException("User does not have the permission to delete purchase");
-        }
-
-        return purchaseRepository.findById(id)
-                .map(purchase -> {
-                    if (!purchase.isDeleted()) {
-                        reversePurchaseStockMovements(purchase, "DELETE");
-                    }
-                    Map<String, Object> oldState = new HashMap<>();
-                    oldState.put("reference", purchase.getReference());
-                    oldState.put("totalAmount", purchase.getTotalAmount());
-                    
-                    purchase.setDeleted(true);
-                    purchase.setDeletedById(userId);
-                    purchase.setDeletedDate(LocalDate.now());
-                    purchase.setDeletedTime(LocalTime.now());
-                    
-                    Purchase savedPurchase = purchaseRepository.save(purchase);
-                    auditLogService.logChange("PURCHASE", savedPurchase.getId(), "DELETE", oldState, null);
-                    return savedPurchase;
-                })
-                .orElseThrow(() -> new RuntimeException("Purchase not found with id " + id));
+        throw new BusinessValidationException(
+            "Deleting purchases is disabled to maintain Weighted Average Costing and stock integrity. " +
+            "Please use Purchase Return, Weight Loss, Weight Wastage, or Stock Adjustment instead."
+        );
     }
 
     private void calculateItemTotal(PurchaseItem item) {
@@ -303,26 +234,6 @@ public class PurchaseService {
                     StockTransactionType.PURCHASE,
                     purchase.getReference(),
                     "Purchase",
-                    suffix + "-" + item.getProduct().getId()
-            );
-        }
-    }
-
-    private void reversePurchaseStockMovements(Purchase purchase, String suffix) {
-        if (purchase.getWarehouse() == null) {
-            return;
-        }
-        Long warehouseId = purchase.getWarehouse().getId();
-        for (PurchaseItem item : purchase.getPurchaseItem()) {
-            StockMovementHelper.reverseStockIn(
-                    stockManagementService,
-                    item.getProduct().getId(),
-                    warehouseId,
-                    null,
-                    StockMovementHelper.toBigDecimal(item.getQuantity()),
-                    StockTransactionType.PURCHASE,
-                    purchase.getReference(),
-                    "Purchase reversal",
                     suffix + "-" + item.getProduct().getId()
             );
         }

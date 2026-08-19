@@ -7,6 +7,10 @@ public final class LineItemCalculator {
 
     private LineItemCalculator() {}
 
+    /**
+     * Calculates line item total based purely on percentage discount and percentage tax.
+     * Manual discountAmount or taxAmount are ignored or auto-computed from percentages to prevent mismatches.
+     */
     public static BigDecimal calculateItemTotal(BigDecimal price, float quantity,
                                                 BigDecimal discountPercent, BigDecimal discountAmount,
                                                 BigDecimal taxPercent, BigDecimal taxAmount) {
