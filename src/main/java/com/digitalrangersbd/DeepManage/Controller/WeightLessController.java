@@ -28,6 +28,9 @@ public class WeightLessController {
             WeightLess weightLess = weightLessService.createWeightLess(dto) ;
             return ResponseEntity.status(HttpStatus.CREATED).body(weightLess);
         }
+        catch(com.digitalrangersbd.DeepManage.Exception.BusinessValidationException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(null);
+        }
         catch(SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
