@@ -20,6 +20,7 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
     boolean existsByReference(String reference);
 
     List<Sale> findByDeletedFalse();
+    List<Sale> findByDeletedFalseAndPaymentStatusNot(PaymentStatus paymentStatus);
     Page<Sale> findByDeletedFalse(Pageable pageable);
     // By date range
     List<Sale> findByDeletedFalseAndSaleDateBetween(LocalDate startDate, LocalDate endDate);

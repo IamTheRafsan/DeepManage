@@ -85,8 +85,38 @@ public class StockManagementService {
                         request.getOutletId()
                 );
         if (!stocks.isEmpty()) {
-            return stocks.get(0);
+            ProductStock found = stocks.get(0);
+            // If checking outlet stock and it has insufficient stock for deduction, fallback to parent warehouse stock if available
+            BigDecimal qtyOut = request.getQuantityOut() != null ? request.getQuantityOut() : BigDecimal.ZERO;
+            if (request.getOutletId() != null && qtyOut.compareTo(BigDecimal.ZERO) > 0 && found.getCurrentStock().compareTo(qtyOut) < 0) {
+                if (request.getWarehouseId() != null) {
+                    List<ProductStock> warehouseStocks = productStockRepository
+                            .findByProductAndWarehouseAndOutletForUpdate(
+                                    request.getProductId(),
+                                    request.getWarehouseId(),
+                                    null
+                            );
+                    if (!warehouseStocks.isEmpty() && warehouseStocks.get(0).getCurrentStock().compareTo(qtyOut) >= 0) {
+                        return warehouseStocks.get(0);
+                    }
+                }
+            }
+            return found;
         }
+
+        // If no outlet stock entry exists, check parent warehouse stock
+        if (request.getOutletId() != null && request.getWarehouseId() != null) {
+            List<ProductStock> warehouseStocks = productStockRepository
+                    .findByProductAndWarehouseAndOutletForUpdate(
+                            request.getProductId(),
+                            request.getWarehouseId(),
+                            null
+                    );
+            if (!warehouseStocks.isEmpty()) {
+                return warehouseStocks.get(0);
+            }
+        }
+
         return createProductStock(request);
     }
 

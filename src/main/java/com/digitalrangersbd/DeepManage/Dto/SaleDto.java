@@ -52,6 +52,8 @@ public class SaleDto {
 
     private BigDecimal totalDiscountAmount;
 
+    private Long couponId;
+
     private LocalDate created_date;
 
     private LocalTime created_time;

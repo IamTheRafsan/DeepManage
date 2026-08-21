@@ -13,8 +13,10 @@ import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import lombok.extern.slf4j.Slf4j;
 import com.digitalrangersbd.DeepManage.Service.CsvExportService;
 
+@Slf4j
 @RestController
 @RequestMapping("/sale")
 public class SaleController {
@@ -31,7 +33,7 @@ public class SaleController {
 
     //Create new Sale
     @PostMapping("/add")
-    public ResponseEntity<Sale> createSale(@Valid @RequestBody SaleDto dto){
+    public ResponseEntity<?> createSale(@Valid @RequestBody SaleDto dto){
         try{
             Sale sale = saleService.createSale(dto);
             return ResponseEntity.status(HttpStatus.CREATED).body(sale);
@@ -40,7 +42,8 @@ public class SaleController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
         catch(RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            log.error("Failed to create sale: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Collections.singletonMap("message", e.getMessage()));
         }
         catch(Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
@@ -64,6 +67,15 @@ public class SaleController {
         }
         catch(Exception e) {
             return ResponseEntity.ok(Page.empty());
+        }
+    }
+
+    @GetMapping("/due-sales")
+    public ResponseEntity<List<Sale>> getDueSales() {
+        try {
+            return ResponseEntity.ok(saleService.getDueSales());
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 

@@ -42,6 +42,8 @@ public class SaleService {
     private final PaymentTypeRepository paymentTypeRepository;
     private final StockManagementService stockManagementService;
     private final AuditLogService auditLogService;
+    private final CouponRepository couponRepository;
+    private final CouponService couponService;
 
     public SaleService(SaleRepository saleRepository,
                        RoleAuthorization roleAuthorization,
@@ -50,7 +52,9 @@ public class SaleService {
                        OutletRepository outletRepository,
                        PaymentTypeRepository paymentTypeRepository,
                        StockManagementService stockManagementService,
-                       AuditLogService auditLogService) {
+                       AuditLogService auditLogService,
+                       CouponRepository couponRepository,
+                       CouponService couponService) {
         this.saleRepository = saleRepository;
         this.roleAuthorization = roleAuthorization;
         this.productRepository = productRepository;
@@ -59,6 +63,8 @@ public class SaleService {
         this.paymentTypeRepository = paymentTypeRepository;
         this.stockManagementService = stockManagementService;
         this.auditLogService = auditLogService;
+        this.couponRepository = couponRepository;
+        this.couponService = couponService;
     }
 
     public Sale createSale(SaleDto dto) {
@@ -80,9 +86,9 @@ public class SaleService {
         sale.setUpdated_time(LocalTime.now());
         sale.setCreated_by_id(userId);
 
-        if (dto.getCustomer() != null) {
+        if (dto.getCustomer() != null && !dto.getCustomer().trim().isEmpty()) {
             User customer = userRepository.findById(dto.getCustomer())
-                    .orElseThrow(() -> new RuntimeException("User not found"));
+                    .orElseThrow(() -> new RuntimeException("Customer user not found: " + dto.getCustomer()));
             sale.setCustomer(customer);
         }
 
@@ -128,6 +134,15 @@ public class SaleService {
         sale.setTotalDiscountPercent(dto.getTotalDiscountPercent());
         sale.setTotalDiscountAmount(dto.getTotalDiscountAmount());
 
+        if (dto.getCouponId() != null) {
+            Coupon coupon = couponRepository.findById(dto.getCouponId())
+                    .orElseThrow(() -> new IllegalArgumentException("Coupon not found with ID " + dto.getCouponId()));
+            couponService.validateCoupon(coupon.getCode());
+            coupon.setCurrentUses(coupon.getCurrentUses() != null ? coupon.getCurrentUses() + 1 : 1);
+            couponRepository.save(coupon);
+            sale.setCoupon(coupon);
+        }
+
         BigDecimal totalAmount = itemsTotal.subtract(cartDiscount);
         sale.setTotalAmount(totalAmount);
 
@@ -152,6 +167,14 @@ public class SaleService {
             throw new SecurityException("User does not have the permission to view sale");
         }
         return saleRepository.findByDeletedFalse(pageable);
+    }
+
+    public List<Sale> getDueSales() {
+        String userId = UserContext.getUserId();
+        if (!roleAuthorization.hasViewSalePermission(userId)) {
+            throw new SecurityException("User does not have the permission to view sale");
+        }
+        return saleRepository.findByDeletedFalseAndPaymentStatusNot(PaymentStatus.PAID);
     }
 
     public Optional<Sale> getSaleById(Long id) {
@@ -294,11 +317,12 @@ public class SaleService {
             throw new RuntimeException("Outlet is required for stock deduction.");
         }
         Long outletId = sale.getOutlet().getId();
+        Long warehouseId = sale.getOutlet().getWarehouse() != null ? sale.getOutlet().getWarehouse().getId() : null;
         for (SaleItem item : sale.getSaleItem()) {
             StockMovementHelper.recordStockOut(
                     stockManagementService,
                     item.getProduct().getId(),
-                    null,
+                    warehouseId,
                     outletId,
                     StockMovementHelper.toBigDecimal(item.getQuantity()),
                     StockTransactionType.SALE,
@@ -314,11 +338,12 @@ public class SaleService {
             return;
         }
         Long outletId = sale.getOutlet().getId();
+        Long warehouseId = sale.getOutlet().getWarehouse() != null ? sale.getOutlet().getWarehouse().getId() : null;
         for (SaleItem item : sale.getSaleItem()) {
             StockMovementHelper.reverseStockOut(
                     stockManagementService,
                     item.getProduct().getId(),
-                    null,
+                    warehouseId,
                     outletId,
                     StockMovementHelper.toBigDecimal(item.getQuantity()),
                     StockTransactionType.SALE,
