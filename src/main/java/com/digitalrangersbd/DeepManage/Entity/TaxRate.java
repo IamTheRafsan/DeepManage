@@ -27,4 +27,6 @@ public class TaxRate extends BaseEntity {
     private String name;
     
     private BigDecimal rate;
+
+    private String status = "ACTIVE";
 }

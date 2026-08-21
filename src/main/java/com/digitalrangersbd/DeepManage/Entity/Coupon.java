@@ -36,4 +36,6 @@ public class Coupon extends BaseEntity {
     private Integer maxUses;
     
     private Integer currentUses = 0;
+
+    private String status = "ACTIVE";
 }
