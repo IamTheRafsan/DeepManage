@@ -36,7 +36,6 @@ public class StockAdjustmentDto {
     @NotNull(message = "Need to add atleast one product")
     private List<StockAdjustItem> stockItems =  new ArrayList<>();
 
-    @NotNull(message = "Adjusted by not found")
     private String adjustedBy;
 
     @NotNull(message = "Reason of stock adjustment missing.")

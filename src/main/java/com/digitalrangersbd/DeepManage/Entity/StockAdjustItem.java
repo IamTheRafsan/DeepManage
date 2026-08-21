@@ -22,6 +22,7 @@ public class StockAdjustItem extends BaseEntity {
     @JoinColumn(name = "product_id")
     private Product product;
 
+    @com.fasterxml.jackson.annotation.JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "stock_adjustment_id", nullable = false)
     private StockAdjustment stockAdjustment;

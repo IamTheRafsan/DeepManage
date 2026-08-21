@@ -6,16 +6,12 @@ import com.digitalrangersbd.DeepManage.Dto.StockTransferItemDto;
 import com.digitalrangersbd.DeepManage.Dto.StockTransferItemResponseDto;
 import com.digitalrangersbd.DeepManage.Dto.StockTransferResponseDto;
 import com.digitalrangersbd.DeepManage.Dto.StockTransferUpdateDto;
-import com.digitalrangersbd.DeepManage.Entity.Outlet;
-import com.digitalrangersbd.DeepManage.Entity.Product;
-import com.digitalrangersbd.DeepManage.Entity.StockTransfer;
-import com.digitalrangersbd.DeepManage.Entity.StockTransferItem;
-import com.digitalrangersbd.DeepManage.Entity.User;
-import com.digitalrangersbd.DeepManage.Entity.Warehouse;
+import com.digitalrangersbd.DeepManage.Entity.*;
 import com.digitalrangersbd.DeepManage.Enum.Permission;
 import com.digitalrangersbd.DeepManage.Enum.StockTransactionType;
 import com.digitalrangersbd.DeepManage.Exception.InvalidStockOperationException;
 import com.digitalrangersbd.DeepManage.Repository.OutletRepository;
+import com.digitalrangersbd.DeepManage.Repository.ProductStockRepository;
 import com.digitalrangersbd.DeepManage.Repository.ProductRepository;
 import com.digitalrangersbd.DeepManage.Repository.StockTransferRepository;
 import com.digitalrangersbd.DeepManage.Repository.UserRepository;
@@ -42,6 +38,7 @@ public class StockTransferService {
     private final WarehouseRepository warehouseRepository;
     private final OutletRepository outletRepository;
     private final ProductRepository productRepository;
+    private final ProductStockRepository productStockRepository;
     private final UserRepository userRepository;
     private final StockManagementService stockManagementService;
     private final RoleAuthorization roleAuthorization;
@@ -52,6 +49,7 @@ public class StockTransferService {
             WarehouseRepository warehouseRepository,
             OutletRepository outletRepository,
             ProductRepository productRepository,
+            ProductStockRepository productStockRepository,
             UserRepository userRepository,
             StockManagementService stockManagementService,
             RoleAuthorization roleAuthorization) {
@@ -59,6 +57,7 @@ public class StockTransferService {
         this.warehouseRepository = warehouseRepository;
         this.outletRepository = outletRepository;
         this.productRepository = productRepository;
+        this.productStockRepository = productStockRepository;
         this.userRepository = userRepository;
         this.stockManagementService = stockManagementService;
         this.roleAuthorization = roleAuthorization;
@@ -72,34 +71,52 @@ public class StockTransferService {
         if (reference == null || reference.trim().isEmpty()) {
             reference = "TRF-" + System.currentTimeMillis() + "-" + UUID.randomUUID().toString().substring(0, 8);
         } else if (stockTransferRepository.existsByReference(reference)) {
-            throw new RuntimeException("Stock Transfer with reference " + reference + " already exists.");
+            throw new InvalidStockOperationException("Stock Transfer with reference '" + reference + "' already exists.");
+        }
+
+        if (dto.getFromWarehouseId() == null) {
+            throw new InvalidStockOperationException("Source warehouse is required for stock transfer.");
         }
 
         Warehouse fromWarehouse = warehouseRepository.findById(dto.getFromWarehouseId())
-                .orElseThrow(() -> new RuntimeException("Source warehouse not found"));
-        
+                .orElseThrow(() -> new InvalidStockOperationException("Source warehouse not found"));
         if (fromWarehouse.isDeleted()) {
-            throw new RuntimeException("Source warehouse is deleted");
+            throw new InvalidStockOperationException("Source warehouse is deleted");
         }
 
-        Outlet toOutlet = outletRepository.findById(dto.getToOutletId())
-                .orElseThrow(() -> new RuntimeException("Destination outlet not found"));
-
-        if (toOutlet.isDeleted()) {
-            throw new RuntimeException("Destination outlet is deleted");
+        if (dto.getToWarehouseId() == null) {
+            throw new InvalidStockOperationException("Destination warehouse is required for stock transfer.");
         }
-        
+
+        Warehouse toWarehouse = warehouseRepository.findById(dto.getToWarehouseId())
+                .orElseThrow(() -> new InvalidStockOperationException("Destination warehouse not found"));
+        if (toWarehouse.isDeleted()) {
+            throw new InvalidStockOperationException("Destination warehouse is deleted");
+        }
+
+        if (toWarehouse.getId().equals(fromWarehouse.getId())) {
+            throw new InvalidStockOperationException("Source and Destination warehouses cannot be the same.");
+        }
+
         if (dto.getItems() == null || dto.getItems().isEmpty()) {
-            throw new RuntimeException("Transfer items cannot be empty");
+            throw new InvalidStockOperationException("Transfer items cannot be empty");
         }
 
-        User transferredBy = userRepository.findById(dto.getTransferredBy() != null ? dto.getTransferredBy() : userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+        // Prevent duplicate products in transfer request
+        java.util.Set<Long> productIds = new java.util.HashSet<>();
+        for (StockTransferItemDto itemDto : dto.getItems()) {
+            if (!productIds.add(itemDto.getProductId())) {
+                throw new InvalidStockOperationException("Duplicate products are not allowed in a single transfer request.");
+            }
+        }
+
+        String transferredByUserId = dto.getTransferredBy() != null ? dto.getTransferredBy() : userId;
+        User transferredBy = userRepository.findById(transferredByUserId).orElse(null);
 
         StockTransfer transfer = new StockTransfer();
         transfer.setReference(reference);
         transfer.setFromWarehouse(fromWarehouse);
-        transfer.setToOutlet(toOutlet);
+        transfer.setToWarehouse(toWarehouse);
         transfer.setTransferDate(dto.getTransferDate() != null ? dto.getTransferDate() : LocalDate.now());
         transfer.setReason(dto.getReason());
         transfer.setTransferredBy(transferredBy);
@@ -111,10 +128,24 @@ public class StockTransferService {
         List<StockTransferItem> items = new ArrayList<>();
         for (StockTransferItemDto itemDto : dto.getItems()) {
             if (itemDto.getQuantity() == null || itemDto.getQuantity().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new RuntimeException("Transfer quantity must be greater than zero");
+                throw new InvalidStockOperationException("Transfer quantity must be greater than zero");
             }
             Product product = productRepository.findById(itemDto.getProductId())
-                    .orElseThrow(() -> new RuntimeException("Product not found"));
+                    .orElseThrow(() -> new InvalidStockOperationException("Product not found: " + itemDto.getProductId()));
+
+            // Validate that the item exists and has sufficient stock in the source warehouse
+            List<ProductStock> sourceStocks = productStockRepository.findByProductAndWarehouseAndOutletForUpdate(
+                    product.getId(), fromWarehouse.getId(), null);
+            BigDecimal currentStock = (sourceStocks != null && !sourceStocks.isEmpty()) 
+                    ? sourceStocks.get(0).getCurrentStock() 
+                    : BigDecimal.ZERO;
+
+            if (currentStock.compareTo(itemDto.getQuantity()) < 0) {
+                throw new InvalidStockOperationException(
+                        String.format("Insufficient stock for '%s' in warehouse '%s'. Available: %s, Requested: %s",
+                                product.getName(), fromWarehouse.getName(), currentStock, itemDto.getQuantity())
+                );
+            }
 
             StockTransferItem item = new StockTransferItem();
             item.setStockTransfer(transfer);
@@ -127,30 +158,36 @@ public class StockTransferService {
         StockTransfer savedTransfer = stockTransferRepository.save(transfer);
 
         // Record stock movements
+        String fromLocName = fromWarehouse.getName();
+        String toLocName = toWarehouse.getName();
+
+        Long fromWId = fromWarehouse.getId();
+        Long toWId = toWarehouse.getId();
+
         for (StockTransferItem item : savedTransfer.getItems()) {
             String itemIdStr = String.valueOf(item.getId());
             
             StockMovementHelper.recordStockOut(
                     stockManagementService,
                     item.getProduct().getId(),
-                    fromWarehouse.getId(),
+                    fromWId,
                     null,
                     item.getQuantity(),
                     StockTransactionType.STOCK_TRANSFER_OUT,
                     savedTransfer.getReference(),
-                    "Stock transfer to outlet " + toOutlet.getName(),
+                    "Stock transfer to " + toLocName,
                     itemIdStr
             );
 
             StockMovementHelper.recordStockIn(
                     stockManagementService,
                     item.getProduct().getId(),
+                    toWId,
                     null,
-                    toOutlet.getId(),
                     item.getQuantity(),
                     StockTransactionType.STOCK_TRANSFER_IN,
                     savedTransfer.getReference(),
-                    "Stock transfer from warehouse " + fromWarehouse.getName(),
+                    "Stock transfer from " + fromLocName,
                     itemIdStr
             );
         }
@@ -239,14 +276,17 @@ public class StockTransferService {
         }
 
         // Reverse stock movements
+        Long fromWId = transfer.getFromWarehouse() != null ? transfer.getFromWarehouse().getId() : null;
+        Long toWId = transfer.getToWarehouse() != null ? transfer.getToWarehouse().getId() : null;
+
         for (StockTransferItem item : transfer.getItems()) {
             String itemIdStr = String.valueOf(item.getId());
             
             StockMovementHelper.reverseStockIn(
                     stockManagementService,
                     item.getProduct().getId(),
+                    toWId,
                     null,
-                    transfer.getToOutlet().getId(),
                     item.getQuantity(),
                     StockTransactionType.STOCK_TRANSFER_IN,
                     transfer.getReference(),
@@ -257,7 +297,7 @@ public class StockTransferService {
             StockMovementHelper.reverseStockOut(
                     stockManagementService,
                     item.getProduct().getId(),
-                    transfer.getFromWarehouse().getId(),
+                    fromWId,
                     null,
                     item.getQuantity(),
                     StockTransactionType.STOCK_TRANSFER_OUT,
@@ -284,10 +324,10 @@ public class StockTransferService {
             dto.setFromWarehouseId(transfer.getFromWarehouse().getId());
             dto.setFromWarehouseName(transfer.getFromWarehouse().getName());
         }
-        
-        if (transfer.getToOutlet() != null) {
-            dto.setToOutletId(transfer.getToOutlet().getId());
-            dto.setToOutletName(transfer.getToOutlet().getName());
+
+        if (transfer.getToWarehouse() != null) {
+            dto.setToWarehouseId(transfer.getToWarehouse().getId());
+            dto.setToWarehouseName(transfer.getToWarehouse().getName());
         }
         
         dto.setTransferDate(transfer.getTransferDate());

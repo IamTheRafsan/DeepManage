@@ -29,78 +29,77 @@ public class StockAdjustmentController {
 
     //create new stock adjustment
     @PostMapping("/add")
-    public ResponseEntity<StockAdjustment> createStockAdjustment(@Valid @RequestBody StockAdjustmentDto dto){
+    public ResponseEntity<?> createStockAdjustment(@Valid @RequestBody StockAdjustmentDto dto){
         try{
             StockAdjustment stockAdjustment = stockAdjustmentService.createStockAdjustment(dto);
             return ResponseEntity.status(HttpStatus.CREATED).body(stockAdjustment);
         }
         catch(SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("message", e.getMessage()));
         }
         catch(RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Collections.singletonMap("message", e.getMessage()));
         }
         catch(Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.singletonMap("message", e.getMessage()));
         }
     }
 
     //get all stock adjustment
     @GetMapping("/view")
-    public ResponseEntity<List<StockAdjustment>> getAllStockAdjustment(){
+    public ResponseEntity<?> getAllStockAdjustment(){
         try{
             return ResponseEntity.ok(stockAdjustmentService.getAllStockAdjustment());
         }
         catch(SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("message", e.getMessage()));
         }
         catch(RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Collections.singletonMap("message", e.getMessage()));
         }
         catch(Exception e) {
             return ResponseEntity.ok(Collections.emptyList());
         }
-
     }
 
     //Get Stock adjustment by id
     @GetMapping("/view/{id}")
-    public ResponseEntity<StockAdjustment> getStockAdjustmentById(@PathVariable Long id){
+    public ResponseEntity<?> getStockAdjustmentById(@PathVariable Long id){
         try{
             return ResponseEntity.of(stockAdjustmentService.getStockAdjustmentById(id));
         }
         catch(SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("message", e.getMessage()));
         }
         catch(RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Collections.singletonMap("message", e.getMessage()));
         }
         catch(Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.singletonMap("message", e.getMessage()));
         }
     }
 
     //Update Stock Adjustment
     @PutMapping("/update/{id}")
-    public ResponseEntity<StockAdjustment> updateStockAdjustment(@PathVariable Long id, @Valid @RequestBody StockAdjustmentUpdateDto dto){
+    public ResponseEntity<?> updateStockAdjustment(@PathVariable Long id, @Valid @RequestBody StockAdjustmentUpdateDto dto){
         try{
             StockAdjustment updatedStockAdjustment = stockAdjustmentService.updateStockAdjustment(id, dto);
             return ResponseEntity.status(HttpStatus.CREATED).body(updatedStockAdjustment);
         }
         catch(SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("message", e.getMessage()));
         }
         catch(RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Collections.singletonMap("message", e.getMessage()));
         }
         catch(Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.singletonMap("message", e.getMessage()));
         }
     }
 
     //Delete Stock adjustment
     @DeleteMapping("/delete/{id}")
-    public ResponseEntity<Boolean> deleteStockAdjustment(@PathVariable Long id){
+    public ResponseEntity<?> deleteStockAdjustment(@PathVariable Long id){
         try{
             Boolean deleteStockAdjustment = stockAdjustmentService.deleteStockAdjustment(id);
 
@@ -111,13 +110,13 @@ public class StockAdjustmentController {
             }
         }
         catch(SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("message", e.getMessage()));
         }
         catch(RuntimeException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Collections.singletonMap("message", e.getMessage()));
         }
         catch(Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.singletonMap("message", e.getMessage()));
         }
     }
 }

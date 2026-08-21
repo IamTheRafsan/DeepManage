@@ -14,6 +14,7 @@ import java.util.List;
 public class StockTransferDto {
     private String reference;
     private Long fromWarehouseId;
+    private Long toWarehouseId;
     private Long toOutletId;
     private LocalDate transferDate;
     private String reason;

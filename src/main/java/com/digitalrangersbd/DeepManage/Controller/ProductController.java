@@ -86,6 +86,19 @@ public class ProductController {
         }
     }
 
+    //Get product stock breakdown by location
+    @GetMapping("/{id}/stock-breakdown")
+    public ResponseEntity<List<com.digitalrangersbd.DeepManage.Dto.LocationStockDto>> getProductStockBreakdown(@PathVariable Long id){
+        try{
+            return ResponseEntity.ok(productService.getProductStockBreakdown(id));
+        }catch (SecurityException e){
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        catch (Exception e){
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
     //Get Product by barcode
     @GetMapping("/barcode/{barcode}")
     public ResponseEntity<Product> getProductByBarcode(@PathVariable String barcode){

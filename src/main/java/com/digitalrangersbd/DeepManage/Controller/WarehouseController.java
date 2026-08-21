@@ -124,4 +124,21 @@ public class WarehouseController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
+
+    // Get product stock breakdown for specific warehouse
+    @GetMapping("/{id}/products-stock")
+    public ResponseEntity<List<com.digitalrangersbd.DeepManage.Dto.WarehouseStockDto>> getWarehouseStockBreakdown(@PathVariable Long id){
+        try{
+            return ResponseEntity.ok(warehouseService.getWarehouseStockBreakdown(id));
+        }
+        catch(SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        catch(RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }
+        catch(Exception e) {
+            return ResponseEntity.ok(Collections.emptyList());
+        }
+    }
 }

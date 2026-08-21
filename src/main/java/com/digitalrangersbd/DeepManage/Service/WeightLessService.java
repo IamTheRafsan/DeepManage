@@ -63,7 +63,7 @@ public class WeightLessService {
 
             if(dto.getPurchaseId() != null){
                 Purchase purchase = purchaseRepository.findById(dto.getPurchaseId())
-                        .orElseThrow(() -> new RuntimeException("PUrcahse ID not found"));
+                        .orElseThrow(() -> new com.digitalrangersbd.DeepManage.Exception.ResourceNotFoundException("Purchase ID not found"));
                 weightLess.setPurchase(purchase);
             }
 

@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.List;
 import java.util.UUID;
 
 @Slf4j
@@ -77,13 +78,16 @@ public class StockManagementService {
     }
 
     private ProductStock getOrCreateProductStock(StockMovementRequest request) {
-        return productStockRepository
+        List<ProductStock> stocks = productStockRepository
                 .findByProductAndWarehouseAndOutletForUpdate(
                         request.getProductId(),
                         request.getWarehouseId(),
                         request.getOutletId()
-                )
-                .orElseGet(() -> createProductStock(request));
+                );
+        if (!stocks.isEmpty()) {
+            return stocks.get(0);
+        }
+        return createProductStock(request);
     }
 
     private ProductStock createProductStock(StockMovementRequest request) {

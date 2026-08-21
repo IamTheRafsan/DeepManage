@@ -30,6 +30,10 @@ public class StockTransfer extends BaseEntity {
     private Warehouse fromWarehouse;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "to_warehouse_id")
+    private Warehouse toWarehouse;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "to_outlet_id")
     private Outlet toOutlet;
 

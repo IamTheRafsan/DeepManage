@@ -24,7 +24,10 @@ public class WeightWastageDto {
     @NotNull(message = "Select atleast one product")
     private List<WeightWastageItem> weightWastageItem;
 
-    @NotNull
+    private Long warehouseId;
+
+    private Long outletId;
+
     private Long purchaseId;
 
     @NotNull

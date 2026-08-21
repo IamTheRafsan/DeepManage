@@ -13,11 +13,13 @@ public interface StockAdjustmentRepository extends JpaRepository<StockAdjustment
 
     boolean existsById(Long id);
 
-    // All adjustments
-    List<StockAdjustment> findAll();
+    // All active (non-deleted) adjustments
+    List<StockAdjustment> findByDeletedFalse();
+
+    java.util.Optional<StockAdjustment> findByIdAndDeletedFalse(Long id);
 
     // By date range
-    @Query("SELECT sa FROM StockAdjustment sa WHERE sa.created_date BETWEEN :startDate AND :endDate")
+    @Query("SELECT sa FROM StockAdjustment sa WHERE sa.deleted = false AND sa.created_date BETWEEN :startDate AND :endDate")
     List<StockAdjustment> findByCreated_dateBetween(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
 
     // By warehouse

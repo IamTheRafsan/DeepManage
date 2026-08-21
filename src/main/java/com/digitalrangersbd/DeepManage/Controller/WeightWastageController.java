@@ -27,21 +27,22 @@ public class WeightWastageController {
 
     //Create new weight wastage controller
     @PostMapping("/add")
-    public ResponseEntity<WeightWastage> createWeightWastage(@Valid @RequestBody WeightWastageDto dto){
+    public ResponseEntity<?> createWeightWastage(@Valid @RequestBody WeightWastageDto dto){
 
         try{
             WeightWastage weightWastage = weightWastageService.createWeightWastage(dto);
             return ResponseEntity.status(HttpStatus.CREATED).body(weightWastage);
         }
         catch(SecurityException e) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Collections.singletonMap("message", e.getMessage()));
         }
         catch(RuntimeException e) {
             e.printStackTrace();
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Collections.singletonMap("message", e.getMessage()));
         }
         catch(Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Collections.singletonMap("message", e.getMessage()));
         }
     }
 
@@ -86,6 +87,9 @@ public class WeightWastageController {
             WeightWastage updatedWeightWastage = weightWastageService.updateWeightWastage(id, dto);
             return ResponseEntity.status(HttpStatus.CREATED).body(updatedWeightWastage);
         }
+        catch(com.digitalrangersbd.DeepManage.Exception.BusinessValidationException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }
         catch(SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
@@ -110,6 +114,9 @@ public class WeightWastageController {
             else {
                 return ResponseEntity.notFound().build();
             }
+        }
+        catch(com.digitalrangersbd.DeepManage.Exception.BusinessValidationException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
         catch(SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();

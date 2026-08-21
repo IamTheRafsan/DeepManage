@@ -36,7 +36,6 @@ public class StockAdjustment extends BaseEntity {
     @JoinColumn(name = "outlet_id")
     private Outlet outlet;
 
-    @JsonIgnore
     @OneToMany(mappedBy = "stockAdjustment", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<StockAdjustItem> stockItems =  new ArrayList<>();
 

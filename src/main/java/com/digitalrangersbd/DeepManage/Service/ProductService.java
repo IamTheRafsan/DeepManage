@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -41,8 +42,9 @@ public class ProductService {
     private final AuditLogService auditLogService;
     private final com.digitalrangersbd.DeepManage.Repository.PurchaseItemRepository purchaseItemRepository;
     private final com.digitalrangersbd.DeepManage.Repository.StockLedgerRepository stockLedgerRepository;
+    private final com.digitalrangersbd.DeepManage.Repository.ProductStockRepository productStockRepository;
 
-    public ProductService(ProductRepository productRepository, RoleAuthorization roleAuthorization, BrandRepository brandRepository, CategoryRepository categoryRepository, AuditLogService auditLogService, com.digitalrangersbd.DeepManage.Repository.PurchaseItemRepository purchaseItemRepository, com.digitalrangersbd.DeepManage.Repository.StockLedgerRepository stockLedgerRepository) {
+    public ProductService(ProductRepository productRepository, RoleAuthorization roleAuthorization, BrandRepository brandRepository, CategoryRepository categoryRepository, AuditLogService auditLogService, com.digitalrangersbd.DeepManage.Repository.PurchaseItemRepository purchaseItemRepository, com.digitalrangersbd.DeepManage.Repository.StockLedgerRepository stockLedgerRepository, com.digitalrangersbd.DeepManage.Repository.ProductStockRepository productStockRepository) {
         this.productRepository = productRepository;
         this.roleAuthorization = roleAuthorization;
         this.brandRepository = brandRepository;
@@ -50,6 +52,29 @@ public class ProductService {
         this.auditLogService = auditLogService;
         this.purchaseItemRepository = purchaseItemRepository;
         this.stockLedgerRepository = stockLedgerRepository;
+        this.productStockRepository = productStockRepository;
+    }
+
+    public List<com.digitalrangersbd.DeepManage.Dto.LocationStockDto> getProductStockBreakdown(Long productId) {
+        String userId = UserContext.getUserId();
+        if (!roleAuthorization.hasViewProductPermission(userId)) {
+            throw new SecurityException("User does not have permission to view products.");
+        }
+        List<com.digitalrangersbd.DeepManage.Entity.ProductStock> stocks = productStockRepository.findAllByProductId(productId);
+        return stocks.stream().map(s -> {
+            com.digitalrangersbd.DeepManage.Dto.LocationStockDto dto = new com.digitalrangersbd.DeepManage.Dto.LocationStockDto();
+            if (s.getWarehouse() != null) {
+                dto.setLocationType("WAREHOUSE");
+                dto.setLocationId(s.getWarehouse().getId());
+                dto.setLocationName(s.getWarehouse().getName());
+            } else if (s.getOutlet() != null) {
+                dto.setLocationType("OUTLET");
+                dto.setLocationId(s.getOutlet().getId());
+                dto.setLocationName(s.getOutlet().getName());
+            }
+            dto.setStock(s.getCurrentStock());
+            return dto;
+        }).collect(Collectors.toList());
     }
 
     //Create new product

@@ -16,6 +16,8 @@ public class StockTransferResponseDto {
     private String reference;
     private Long fromWarehouseId;
     private String fromWarehouseName;
+    private Long toWarehouseId;
+    private String toWarehouseName;
     private Long toOutletId;
     private String toOutletName;
     private LocalDate transferDate;

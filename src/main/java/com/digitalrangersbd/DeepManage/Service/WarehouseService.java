@@ -29,12 +29,14 @@ public class WarehouseService {
     private final RoleAuthorization roleAuthorization;
     private final UserRepository userRepository;
     private final OutletRepository outletRepository;
+    private final com.digitalrangersbd.DeepManage.Repository.ProductStockRepository productStockRepository;
 
-    public WarehouseService(WarehouseRepository warehouseRepository, RoleRepository roleRepository, RoleService roleService, RoleAuthorization roleAuthorization, UserRepository userRepository, OutletRepository outletRepository) {
+    public WarehouseService(WarehouseRepository warehouseRepository, RoleRepository roleRepository, RoleService roleService, RoleAuthorization roleAuthorization, UserRepository userRepository, OutletRepository outletRepository, com.digitalrangersbd.DeepManage.Repository.ProductStockRepository productStockRepository) {
         this.warehouseRepository = warehouseRepository;
         this.roleAuthorization = roleAuthorization;
         this.userRepository = userRepository;
         this.outletRepository = outletRepository;
+        this.productStockRepository = productStockRepository;
     }
 
     //Create new warehouse
@@ -143,7 +145,21 @@ public class WarehouseService {
 
                     return warehouseRepository.save(warehouse);
                 })
-                .orElseThrow(() -> new RuntimeException("User not found with id " + id));
+                .orElseThrow(() -> new RuntimeException("Warehouse not found with id " + id));
+    }
 
+    public List<com.digitalrangersbd.DeepManage.Dto.WarehouseStockDto> getWarehouseStockBreakdown(Long warehouseId) {
+        String userId = UserContext.getUserId();
+        if(!roleAuthorization.hasViewWarehousePermission(userId)){
+            throw new SecurityException("User does not have permission to view warehouse");
+        }
+        return productStockRepository.findByWarehouseId(warehouseId).stream()
+                .map(ps -> new com.digitalrangersbd.DeepManage.Dto.WarehouseStockDto(
+                        ps.getProduct().getId(),
+                        ps.getProduct().getName(),
+                        ps.getProduct().getCode(),
+                        ps.getCurrentStock()
+                ))
+                .toList();
     }
 }
