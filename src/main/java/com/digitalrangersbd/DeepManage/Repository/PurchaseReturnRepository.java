@@ -12,4 +12,6 @@ public interface PurchaseReturnRepository extends JpaRepository<PurchaseReturn, 
     boolean existsByReferenceAndIdNot(String reference, Long id);
 
     List<PurchaseReturn> findByDeletedFalse();
+
+    org.springframework.data.domain.Page<PurchaseReturn> findByDeletedTrue(org.springframework.data.domain.Pageable pageable);
 }

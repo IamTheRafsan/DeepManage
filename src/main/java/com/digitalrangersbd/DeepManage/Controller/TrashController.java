@@ -23,7 +23,7 @@ public class TrashController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         try {
-            PageRequest pageable = PageRequest.of(page, size, Sort.by("deletedDate").descending().and(Sort.by("deletedTime").descending()));
+            PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id"));
             return ResponseEntity.ok(trashService.getDeleted(entityType, pageable));
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();

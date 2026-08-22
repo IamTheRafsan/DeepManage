@@ -13,6 +13,8 @@ public interface SaleReturnRepository extends JpaRepository<SaleReturn, Long> {
 
     List<SaleReturn> findByDeletedFalse();
 
+    org.springframework.data.domain.Page<SaleReturn> findByDeletedTrue(org.springframework.data.domain.Pageable pageable);
+
     boolean existsByReferenceAndIdNot(String reference, Long id);
 
     @Query("""
