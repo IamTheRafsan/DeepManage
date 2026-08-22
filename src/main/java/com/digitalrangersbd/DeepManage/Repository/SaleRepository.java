@@ -21,6 +21,10 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
 
     List<Sale> findByDeletedFalse();
     List<Sale> findByDeletedFalseAndPaymentStatusNot(PaymentStatus paymentStatus);
+
+    @Query("SELECT s FROM Sale s WHERE s.deleted = false AND (s.paymentStatus IN (com.digitalrangersbd.DeepManage.Enum.PaymentStatus.UNPAID, com.digitalrangersbd.DeepManage.Enum.PaymentStatus.PARTIAL) OR s.paymentStatus IS NULL OR (s.totalAmount - s.paidAmount) > 0)")
+    List<Sale> findDueSales();
+
     Page<Sale> findByDeletedFalse(Pageable pageable);
     // By date range
     List<Sale> findByDeletedFalseAndSaleDateBetween(LocalDate startDate, LocalDate endDate);

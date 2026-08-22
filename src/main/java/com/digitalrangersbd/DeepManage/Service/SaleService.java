@@ -174,7 +174,7 @@ public class SaleService {
         if (!roleAuthorization.hasViewSalePermission(userId)) {
             throw new SecurityException("User does not have the permission to view sale");
         }
-        return saleRepository.findByDeletedFalseAndPaymentStatusNot(PaymentStatus.PAID);
+        return saleRepository.findDueSales();
     }
 
     public Optional<Sale> getSaleById(Long id) {

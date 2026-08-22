@@ -5,17 +5,21 @@ import java.math.BigDecimal;
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.*;
 import com.digitalrangersbd.DeepManage.Entity.*;
+import com.digitalrangersbd.DeepManage.Enum.StockTransactionType;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.ProductRepository;
 import com.digitalrangersbd.DeepManage.Repository.SaleRepository;
 import com.digitalrangersbd.DeepManage.Repository.SaleReturnRepository;
+import com.digitalrangersbd.DeepManage.Util.StockMovementHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @Transactional
@@ -25,15 +29,21 @@ public class SaleReturnService {
     private final SaleRepository saleRepository;
     private final ProductRepository productRepository;
     private final RoleAuthorization roleAuthorization;
+    private final StockManagementService stockManagementService;
+    private final AuditLogService auditLogService;
 
     public SaleReturnService(SaleReturnRepository saleReturnRepository,
                              SaleRepository saleRepository,
                              ProductRepository productRepository,
-                             RoleAuthorization roleAuthorization) {
+                             RoleAuthorization roleAuthorization,
+                             StockManagementService stockManagementService,
+                             AuditLogService auditLogService) {
         this.saleReturnRepository = saleReturnRepository;
         this.saleRepository = saleRepository;
         this.productRepository = productRepository;
         this.roleAuthorization = roleAuthorization;
+        this.stockManagementService = stockManagementService;
+        this.auditLogService = auditLogService;
     }
 
     public SaleReturnResponseDto createSaleReturn(SaleReturnDto dto) {
@@ -99,15 +109,15 @@ public class SaleReturnService {
             returnItem.setQuantity(itemDto.getQuantity());
 
             saleReturn.getSaleReturnItems().add(returnItem);
-
-            if (product != null) {
-                Float currentStock = product.getStock() != null ? product.getStock() : 0f;
-                product.setStock(currentStock + itemDto.getQuantity());
-                productRepository.save(product);
-            }
         }
 
         SaleReturn savedSaleReturn = saleReturnRepository.save(saleReturn);
+        recordSaleReturnStockMovements(savedSaleReturn, "CREATE");
+
+        Map<String, Object> state = new HashMap<>();
+        state.put("reference", savedSaleReturn.getReference());
+        state.put("saleReference", sale.getReference());
+        auditLogService.logChange("SALE_RETURN", savedSaleReturn.getId(), "CREATE", null, state);
 
         return mapToResponseDto(savedSaleReturn);
     }
@@ -166,6 +176,12 @@ public class SaleReturnService {
             throw new RuntimeException("Sale return reference already exists.");
         }
 
+        Map<String, Object> oldState = new HashMap<>();
+        oldState.put("reference", saleReturn.getReference());
+
+        // Reverse old stock entries before updating
+        reverseSaleReturnStockMovements(saleReturn, "UPDATE-REVERSE");
+
         if (dto.getReturnDate() != null) {
             saleReturn.setReturnDate(dto.getReturnDate());
         }
@@ -179,17 +195,6 @@ public class SaleReturnService {
         saleReturn.setUpdated_by_id(userId);
 
         if (dto.getItems() != null) {
-
-            // First reverse old returned stock
-            for (SaleReturnItem oldItem : saleReturn.getSaleReturnItems()) {
-                Product oldProduct = oldItem.getProduct();
-
-                if (oldProduct != null) {
-                    float currentStock = oldProduct.getStock() != null ? oldProduct.getStock() : 0f;
-                    oldProduct.setStock(currentStock - oldItem.getQuantity());
-                    productRepository.save(oldProduct);
-                }
-            }
 
             saleReturn.getSaleReturnItems().clear();
 
@@ -227,16 +232,15 @@ public class SaleReturnService {
                 returnItem.setQuantity(itemDto.getQuantity());
 
                 saleReturn.getSaleReturnItems().add(returnItem);
-
-                if (product != null) {
-                    float currentStock = product.getStock() != null ? product.getStock() : 0f;
-                    product.setStock(currentStock + itemDto.getQuantity());
-                    productRepository.save(product);
-                }
             }
         }
 
         SaleReturn savedSaleReturn = saleReturnRepository.save(saleReturn);
+        recordSaleReturnStockMovements(savedSaleReturn, "UPDATE");
+
+        Map<String, Object> newState = new HashMap<>();
+        newState.put("reference", savedSaleReturn.getReference());
+        auditLogService.logChange("SALE_RETURN", savedSaleReturn.getId(), "UPDATE", oldState, newState);
 
         return mapToResponseDto(savedSaleReturn);
     }
@@ -251,14 +255,72 @@ public class SaleReturnService {
 
         return saleReturnRepository.findById(id)
                 .map(saleReturn -> {
+                    if (!saleReturn.isDeleted()) {
+                        reverseSaleReturnStockMovements(saleReturn, "DELETE");
+                    }
+                    Map<String, Object> oldState = new HashMap<>();
+                    oldState.put("reference", saleReturn.getReference());
+
                     saleReturn.setDeleted(true);
                     saleReturn.setDeletedById(userId);
                     saleReturn.setDeletedDate(LocalDate.now());
                     saleReturn.setDeletedTime(LocalTime.now());
 
-                    return saleReturnRepository.save(saleReturn);
+                    SaleReturn saved = saleReturnRepository.save(saleReturn);
+                    auditLogService.logChange("SALE_RETURN", saved.getId(), "DELETE", oldState, null);
+                    return saved;
                 })
                 .orElseThrow(() -> new RuntimeException("Sale return not found with id " + id));
+    }
+
+    private void recordSaleReturnStockMovements(SaleReturn saleReturn, String suffix) {
+        Sale sale = saleReturn.getSale();
+        if (sale == null || sale.getOutlet() == null) {
+            return;
+        }
+        Long outletId = sale.getOutlet().getId();
+        Long warehouseId = sale.getOutlet().getWarehouse() != null ? sale.getOutlet().getWarehouse().getId() : null;
+
+        for (SaleReturnItem item : saleReturn.getSaleReturnItems()) {
+            if (item.getProduct() != null) {
+                StockMovementHelper.recordStockIn(
+                        stockManagementService,
+                        item.getProduct().getId(),
+                        warehouseId,
+                        outletId,
+                        StockMovementHelper.toBigDecimal(item.getQuantity()),
+                        StockTransactionType.SALE_RETURN,
+                        saleReturn.getReference(),
+                        "Sale Return",
+                        suffix + "-" + item.getProduct().getId()
+                );
+            }
+        }
+    }
+
+    private void reverseSaleReturnStockMovements(SaleReturn saleReturn, String suffix) {
+        Sale sale = saleReturn.getSale();
+        if (sale == null || sale.getOutlet() == null) {
+            return;
+        }
+        Long outletId = sale.getOutlet().getId();
+        Long warehouseId = sale.getOutlet().getWarehouse() != null ? sale.getOutlet().getWarehouse().getId() : null;
+
+        for (SaleReturnItem item : saleReturn.getSaleReturnItems()) {
+            if (item.getProduct() != null) {
+                StockMovementHelper.reverseStockIn(
+                        stockManagementService,
+                        item.getProduct().getId(),
+                        warehouseId,
+                        outletId,
+                        StockMovementHelper.toBigDecimal(item.getQuantity()),
+                        StockTransactionType.SALE_RETURN,
+                        saleReturn.getReference(),
+                        "Sale Return Reversal",
+                        suffix + "-" + item.getProduct().getId()
+                );
+            }
+        }
     }
 
     private SaleReturnResponseDto mapToResponseDto(SaleReturn saleReturn) {
