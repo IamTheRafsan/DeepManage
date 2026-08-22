@@ -56,21 +56,35 @@ public class ProfitLossReportService {
 
         // 1. Sales/Revenue with filters
         List<Sale> sales = getFilteredSales(startDate, endDate, outletId);
-        double totalRevenue = sales.stream()
+        BigDecimal totalRevenue = sales.stream()
                 .map(sale -> sale.getSaleItem().stream()
-                        .map(item -> item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()))).reduce(BigDecimal.ZERO, BigDecimal::add))
-                .reduce(BigDecimal.ZERO, BigDecimal::add).doubleValue();
-        int totalSalesCount = sales.size();
-        double averageSaleValue = totalSalesCount > 0 ? totalRevenue / totalSalesCount : 0;
+                        .map(item -> item.getPrice() != null ? item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())) : BigDecimal.ZERO)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        // 2. Purchases/COGS with filters
-        List<Purchase> purchases = getFilteredPurchases(startDate, endDate);
-        double totalCogs = purchases.stream()
+        // COGS accurately derived from costPriceAtSale snapshot or product costPrice
+        BigDecimal totalCogs = sales.stream()
+                .map(sale -> sale.getSaleItem().stream()
+                        .map(item -> {
+                            BigDecimal cost = item.getCostPriceAtSale() != null ? item.getCostPriceAtSale()
+                                    : (item.getProduct() != null && item.getProduct().getCostPrice() != null ? item.getProduct().getCostPrice() : BigDecimal.ZERO);
+                            return cost.multiply(BigDecimal.valueOf(item.getQuantity()));
+                        })
+                        .reduce(BigDecimal.ZERO, BigDecimal::add))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        int totalSalesCount = sales.size();
+        double averageSaleValue = totalSalesCount > 0 ? totalRevenue.doubleValue() / totalSalesCount : 0;
+
+        // 2. Purchases with filters (for purchase stats)
+        List<Purchase> purchases = getFilteredPurchases(startDate, endDate, warehouseId);
+        BigDecimal totalPurchasesCost = purchases.stream()
                 .map(purchase -> purchase.getPurchaseItem().stream()
-                        .map(item -> item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()))).reduce(BigDecimal.ZERO, BigDecimal::add))
-                .reduce(BigDecimal.ZERO, BigDecimal::add).doubleValue();
+                        .map(item -> item.getPrice() != null ? item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())) : BigDecimal.ZERO)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         int totalPurchasesCount = purchases.size();
-        double averagePurchaseValue = totalPurchasesCount > 0 ? totalCogs / totalPurchasesCount : 0;
+        double averagePurchaseValue = totalPurchasesCount > 0 ? totalPurchasesCost.doubleValue() / totalPurchasesCount : 0;
 
         // 3. Expenses with filters
         List<Expense> expenses = getFilteredExpenses(startDate, endDate, outletId, warehouseId, expenseCategoryId);
@@ -84,15 +98,17 @@ public class ProfitLossReportService {
         int totalDepositsCount = deposits.size();
         double averageDeposit = totalDepositsCount > 0 ? totalDeposits / totalDepositsCount : 0;
 
-        // 5. Calculate profits
-        double grossProfit = totalRevenue - totalCogs;
-        double grossProfitMargin = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
+        // 5. Calculate profits using double values
+        double revVal = totalRevenue.doubleValue();
+        double cogsVal = totalCogs.doubleValue();
+        double grossProfit = revVal - cogsVal;
+        double grossProfitMargin = revVal > 0 ? (grossProfit / revVal) * 100 : 0;
 
         double operatingProfit = grossProfit - totalExpenses;
-        double operatingProfitMargin = totalRevenue > 0 ? (operatingProfit / totalRevenue) * 100 : 0;
+        double operatingProfitMargin = revVal > 0 ? (operatingProfit / revVal) * 100 : 0;
 
         double netProfit = operatingProfit + totalDeposits;
-        double netProfitMargin = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
+        double netProfitMargin = revVal > 0 ? (netProfit / revVal) * 100 : 0;
 
         // 6. Build breakdowns
         List<ProfitLossExpenseCategoryDto> expenseBreakdown = buildExpenseBreakdown(expenses);
@@ -102,10 +118,10 @@ public class ProfitLossReportService {
         ProfitLossReportDto dto = new ProfitLossReportDto();
         dto.setStartDate(startDate);
         dto.setEndDate(endDate);
-        dto.setTotalRevenue(totalRevenue);
+        dto.setTotalRevenue(revVal);
         dto.setTotalSalesCount(totalSalesCount);
         dto.setAverageSaleValue(averageSaleValue);
-        dto.setTotalCogs(totalCogs);
+        dto.setTotalCogs(cogsVal);
         dto.setTotalPurchasesCount(totalPurchasesCount);
         dto.setAveragePurchaseValue(averagePurchaseValue);
         dto.setGrossProfit(grossProfit);
@@ -131,11 +147,8 @@ public class ProfitLossReportService {
         return saleRepository.findSaleReportByFilters(startDate, endDate, outletId, null, null, null, null, null);
     }
 
-    private List<Purchase> getFilteredPurchases(LocalDate startDate, LocalDate endDate) {
-        if (startDate != null && endDate != null) {
-            return purchaseRepository.findByDeletedFalseAndPurchaseDateBetween(startDate, endDate);
-        }
-        return purchaseRepository.findByDeletedFalse();
+    private List<Purchase> getFilteredPurchases(LocalDate startDate, LocalDate endDate, Long warehouseId) {
+        return purchaseRepository.findPurchaseReportByFilters(startDate, endDate, warehouseId, null, null, null, null, null);
     }
 
     private List<Expense> getFilteredExpenses(LocalDate startDate, LocalDate endDate, Long outletId, Long warehouseId, Long categoryId) {

@@ -27,4 +27,16 @@ public interface SaleReturnRepository extends JpaRepository<SaleReturn, Long> {
     Double sumReturnedQuantityBySaleItemId(
             @Param("saleItemId") Long saleItemId
     );
+
+    @Query("""
+        SELECT COALESCE(SUM(sri.price * sri.quantity), 0)
+        FROM SaleReturn sr
+        JOIN sr.saleReturnItems sri
+        WHERE sr.deleted = false
+          AND sr.returnDate BETWEEN :startDate AND :endDate
+    """)
+    java.math.BigDecimal getTotalReturnAmountByDateRange(
+            @Param("startDate") java.time.LocalDate startDate,
+            @Param("endDate") java.time.LocalDate endDate
+    );
 }

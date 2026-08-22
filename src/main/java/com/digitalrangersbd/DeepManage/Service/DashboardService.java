@@ -18,16 +18,19 @@ import java.util.stream.Collectors;
 public class DashboardService {
 
     private final SaleRepository saleRepository;
+    private final SaleReturnRepository saleReturnRepository;
     private final PurchaseRepository purchaseRepository;
     private final ExpenseRepository expenseRepository;
     private final DepositRepository depositRepository;
     private final ProductRepository productRepository;
     private final ProductStockRepository productStockRepository;
 
-    public DashboardService(SaleRepository saleRepository, PurchaseRepository purchaseRepository, 
-                            ExpenseRepository expenseRepository, DepositRepository depositRepository, 
-                            ProductRepository productRepository, ProductStockRepository productStockRepository) {
+    public DashboardService(SaleRepository saleRepository, SaleReturnRepository saleReturnRepository,
+                            PurchaseRepository purchaseRepository, ExpenseRepository expenseRepository, 
+                            DepositRepository depositRepository, ProductRepository productRepository, 
+                            ProductStockRepository productStockRepository) {
         this.saleRepository = saleRepository;
+        this.saleReturnRepository = saleReturnRepository;
         this.purchaseRepository = purchaseRepository;
         this.expenseRepository = expenseRepository;
         this.depositRepository = depositRepository;
@@ -40,7 +43,8 @@ public class DashboardService {
         LocalDate today = LocalDate.now();
         LocalDate monthStart = today.withDayOfMonth(1);
 
-        Double todaySales = saleRepository.getTotalRevenueByDateRange(today, today);
+        Double grossTodaySales = saleRepository.getTotalRevenueByDateRange(today, today);
+        BigDecimal todayReturns = saleReturnRepository.getTotalReturnAmountByDateRange(today, today);
         long todaySalesCount = saleRepository.countByDeletedFalseAndSaleDateBetween(today, today);
         BigDecimal todayPurchases = purchaseRepository.getTotalCostByDateRange(today, today);
         long todayPurchasesCount = purchaseRepository.countByDeletedFalseAndPurchaseDateBetween(today, today);
@@ -56,24 +60,25 @@ public class DashboardService {
         BigDecimal salesDue = saleRepository.getTotalSalesDue(PaymentStatus.PAID);
         BigDecimal purchaseDue = purchaseRepository.getTotalPurchaseDue(PaymentStatus.PAID);
 
-        Double monthlySales = saleRepository.getTotalRevenueByDateRange(monthStart, today);
+        Double grossMonthlySales = saleRepository.getTotalRevenueByDateRange(monthStart, today);
+        BigDecimal monthlyReturns = saleReturnRepository.getTotalReturnAmountByDateRange(monthStart, today);
         BigDecimal todayCogs = saleRepository.getTotalCogsByDateRange(today, today);
         BigDecimal monthlyCogs = saleRepository.getTotalCogsByDateRange(monthStart, today);
 
-        double safeTodaySales = todaySales != null ? todaySales : 0.0;
+        double netTodaySales = (grossTodaySales != null ? grossTodaySales : 0.0) - (todayReturns != null ? todayReturns.doubleValue() : 0.0);
         double safeTodayCogs = todayCogs != null ? todayCogs.doubleValue() : 0.0;
-        double todayProfit = safeTodaySales - safeTodayCogs;
+        double todayProfit = netTodaySales - safeTodayCogs;
 
-        double safeMonthlySales = monthlySales != null ? monthlySales : 0.0;
+        double netMonthlySales = (grossMonthlySales != null ? grossMonthlySales : 0.0) - (monthlyReturns != null ? monthlyReturns.doubleValue() : 0.0);
         double safeMonthlyCogs = monthlyCogs != null ? monthlyCogs.doubleValue() : 0.0;
-        double monthlyProfit = safeMonthlySales - safeMonthlyCogs;
+        double monthlyProfit = netMonthlySales - safeMonthlyCogs;
 
         List<LowStockAlertDto> alerts = lowStock.stream()
                 .map(this::toLowStockAlertDto)
                 .collect(Collectors.toList());
 
         return DashboardSummaryDto.builder()
-                .todaySales(safeTodaySales)
+                .todaySales(netTodaySales)
                 .todaySalesCount((int) todaySalesCount)
                 .todayPurchases(todayPurchases != null ? todayPurchases.doubleValue() : 0.0)
                 .todayPurchasesCount((int) todayPurchasesCount)
@@ -85,7 +90,7 @@ public class DashboardService {
                 .totalSalesDue(salesDue != null ? salesDue.doubleValue() : 0.0)
                 .totalPurchaseDue(purchaseDue != null ? purchaseDue.doubleValue() : 0.0)
                 .todayProfit(todayProfit)
-                .monthlySales(safeMonthlySales)
+                .monthlySales(netMonthlySales)
                 .monthlyProfit(monthlyProfit)
                 .lowStockAlerts(alerts)
                 .build();
