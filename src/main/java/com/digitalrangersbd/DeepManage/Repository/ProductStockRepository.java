@@ -27,5 +27,8 @@ public interface ProductStockRepository extends JpaRepository<ProductStock, Long
 
     @Query("SELECT ps FROM ProductStock ps WHERE ps.warehouse.id = :warehouseId")
     List<ProductStock> findByWarehouseId(@Param("warehouseId") Long warehouseId);
+
+    @Query("SELECT ps FROM ProductStock ps WHERE ps.outlet.id = :outletId")
+    List<ProductStock> findByOutletId(@Param("outletId") Long outletId);
 }
 

@@ -73,6 +73,20 @@ public class ProductController {
         }
     }
 
+    // POS stock availability: returns Map<productId, combinedStock> for a given outlet.
+    // Combined stock = outlet-level stock + the outlet's connected warehouse stock.
+    @GetMapping("/pos-stock")
+    public ResponseEntity<java.util.Map<Long, java.math.BigDecimal>> getPosStock(
+            @RequestParam Long outletId) {
+        try {
+            return ResponseEntity.ok(productService.getPosStockForOutlet(outletId));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(java.util.Collections.emptyMap());
+        }
+    }
+
     //Get Products by id
     @GetMapping("/view/{id}")
     public ResponseEntity<Product> getProductById(@PathVariable Long id){

@@ -6,6 +6,7 @@ import com.digitalrangersbd.DeepManage.Dto.ProductUpdateDto;
 import com.digitalrangersbd.DeepManage.Entity.Brand;
 import com.digitalrangersbd.DeepManage.Entity.Category;
 import com.digitalrangersbd.DeepManage.Entity.Product;
+import com.digitalrangersbd.DeepManage.Entity.ProductStock;
 import com.digitalrangersbd.DeepManage.Exception.BusinessValidationException;
 import com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
@@ -43,8 +44,9 @@ public class ProductService {
     private final com.digitalrangersbd.DeepManage.Repository.PurchaseItemRepository purchaseItemRepository;
     private final com.digitalrangersbd.DeepManage.Repository.StockLedgerRepository stockLedgerRepository;
     private final com.digitalrangersbd.DeepManage.Repository.ProductStockRepository productStockRepository;
+    private final com.digitalrangersbd.DeepManage.Repository.OutletRepository outletRepository;
 
-    public ProductService(ProductRepository productRepository, RoleAuthorization roleAuthorization, BrandRepository brandRepository, CategoryRepository categoryRepository, AuditLogService auditLogService, com.digitalrangersbd.DeepManage.Repository.PurchaseItemRepository purchaseItemRepository, com.digitalrangersbd.DeepManage.Repository.StockLedgerRepository stockLedgerRepository, com.digitalrangersbd.DeepManage.Repository.ProductStockRepository productStockRepository) {
+    public ProductService(ProductRepository productRepository, RoleAuthorization roleAuthorization, BrandRepository brandRepository, CategoryRepository categoryRepository, AuditLogService auditLogService, com.digitalrangersbd.DeepManage.Repository.PurchaseItemRepository purchaseItemRepository, com.digitalrangersbd.DeepManage.Repository.StockLedgerRepository stockLedgerRepository, com.digitalrangersbd.DeepManage.Repository.ProductStockRepository productStockRepository, com.digitalrangersbd.DeepManage.Repository.OutletRepository outletRepository) {
         this.productRepository = productRepository;
         this.roleAuthorization = roleAuthorization;
         this.brandRepository = brandRepository;
@@ -53,6 +55,47 @@ public class ProductService {
         this.purchaseItemRepository = purchaseItemRepository;
         this.stockLedgerRepository = stockLedgerRepository;
         this.productStockRepository = productStockRepository;
+        this.outletRepository = outletRepository;
+    }
+
+    /**
+     * Returns combined available stock per product for a given outlet.
+     * Stock = outlet-level stock (ProductStock with outlet=X) +
+     *         the outlet's linked warehouse stock (ProductStock with warehouse=outlet.warehouseId).
+     * Only products with combined stock > 0 are returned.
+     */
+    public java.util.Map<Long, java.math.BigDecimal> getPosStockForOutlet(Long outletId) {
+        String userId = UserContext.getUserId();
+        if (!roleAuthorization.hasViewProductPermission(userId)) {
+            throw new SecurityException("User does not have permission to view products.");
+        }
+
+        // Find the outlet and its linked warehouse (may be null)
+        com.digitalrangersbd.DeepManage.Entity.Outlet outlet = outletRepository.findById(outletId)
+                .orElseThrow(() -> new RuntimeException("Outlet not found: " + outletId));
+        Long warehouseId = (outlet.getWarehouse() != null) ? outlet.getWarehouse().getId() : null;
+
+        // Fetch all ProductStock rows for this outlet
+        List<ProductStock> outletStocks = productStockRepository.findByOutletId(outletId);
+        // Fetch all ProductStock rows for the linked warehouse (if any)
+        List<ProductStock> warehouseStocks = (warehouseId != null)
+                ? productStockRepository.findByWarehouseId(warehouseId)
+                : java.util.Collections.emptyList();
+
+        // Aggregate: sum both sources per product
+        java.util.Map<Long, java.math.BigDecimal> stockMap = new HashMap<>();
+        for (ProductStock ps : outletStocks) {
+            Long productId = ps.getProduct().getId();
+            stockMap.merge(productId, ps.getCurrentStock() != null ? ps.getCurrentStock() : java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+        }
+        for (ProductStock ps : warehouseStocks) {
+            Long productId = ps.getProduct().getId();
+            stockMap.merge(productId, ps.getCurrentStock() != null ? ps.getCurrentStock() : java.math.BigDecimal.ZERO, java.math.BigDecimal::add);
+        }
+
+        // Only return products with combined stock > 0
+        stockMap.entrySet().removeIf(e -> e.getValue().compareTo(java.math.BigDecimal.ZERO) <= 0);
+        return stockMap;
     }
 
     public List<com.digitalrangersbd.DeepManage.Dto.LocationStockDto> getProductStockBreakdown(Long productId) {
