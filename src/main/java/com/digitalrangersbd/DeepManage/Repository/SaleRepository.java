@@ -20,6 +20,7 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
     boolean existsByReference(String reference);
 
     List<Sale> findByDeletedFalse();
+    List<Sale> findByDeletedFalseOrderByIdDesc();
     List<Sale> findByDeletedFalseAndPaymentStatusNot(PaymentStatus paymentStatus);
 
     @Query("SELECT s FROM Sale s WHERE s.deleted = false AND (s.paymentStatus IN (com.digitalrangersbd.DeepManage.Enum.PaymentStatus.UNPAID, com.digitalrangersbd.DeepManage.Enum.PaymentStatus.PARTIAL) OR s.paymentStatus IS NULL OR (s.totalAmount - s.paidAmount) > 0)")

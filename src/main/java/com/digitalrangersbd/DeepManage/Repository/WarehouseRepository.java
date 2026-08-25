@@ -13,4 +13,5 @@ public interface WarehouseRepository extends JpaRepository<Warehouse, Long> {
     boolean existsByName(String name);
 
     Page<Warehouse> findByDeletedTrue(Pageable pageable);
+    java.util.List<Warehouse> findByDeletedFalseOrderByIdDesc();
 }

@@ -77,10 +77,7 @@ public class WarehouseService {
             throw new SecurityException("User does not have permission to view warehouse");
         }
         else{
-            return warehouseRepository.findAll()
-                    .stream()
-                    .filter(warehouse -> !warehouse.isDeleted() )
-                    .toList();
+            return warehouseRepository.findByDeletedFalseOrderByIdDesc();
         }
     }
 

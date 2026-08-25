@@ -73,7 +73,7 @@ public class PaymentTypeService {
         if (!roleAuthorization.hasViewPaymentTypePermission(userId)) {
             throw new SecurityException("User does not have permission to view payment types");
         }
-        return paymentTypeRepository.findByDeletedFalse();
+        return paymentTypeRepository.findByDeletedFalseOrderByIdDesc();
     }
 
     //Get Payment Type by id

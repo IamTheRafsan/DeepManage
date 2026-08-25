@@ -16,6 +16,7 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     boolean existsById(Long id);
 
     List<Expense> findByDeletedFalse();
+    List<Expense> findByDeletedFalseOrderByIdDesc();
     List<Expense> findByDeletedFalseAndOutletId(Long outletId);
     List<Expense> findByDeletedFalseAndWarehouseId(Long warehouseId);
     List<Expense> findByDeletedFalseAndCategoryId(Long categoryId);
@@ -41,7 +42,8 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             "AND (:paymentTypeId IS NULL OR e.paymentType.id = :paymentTypeId) " +
             "AND (:paymentStatus IS NULL OR e.status = :paymentStatus) " +
             "AND (:userId IS NULL OR e.userId.user_id = :userId) " +
-            "AND (:reference IS NULL OR LOWER(e.name) LIKE LOWER(CONCAT('%', :reference, '%')))")
+            "AND (:reference IS NULL OR LOWER(e.name) LIKE LOWER(CONCAT('%', :reference, '%'))) " +
+            "ORDER BY e.created_date DESC, e.id DESC")
     List<Expense> findExpenseReportByFilters(
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate,

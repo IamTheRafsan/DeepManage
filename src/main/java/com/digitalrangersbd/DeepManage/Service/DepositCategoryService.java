@@ -66,10 +66,7 @@ public class DepositCategoryService {
             throw new SecurityException("User does not have the permission to view deposit category");
         }
         else{
-            return depositCategoryRepository.findAll()
-                    .stream()
-                    .filter(outlet -> !outlet.isDeleted())
-                    .toList();
+            return depositCategoryRepository.findByDeletedFalseOrderByIdDesc();
         }
     }
 

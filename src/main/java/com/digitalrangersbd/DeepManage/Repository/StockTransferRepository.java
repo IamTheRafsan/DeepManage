@@ -12,4 +12,5 @@ public interface StockTransferRepository extends JpaRepository<StockTransfer, Lo
     boolean existsByReferenceAndIdNot(String reference, Long id);
 
     List<StockTransfer> findByDeletedFalse();
+    List<StockTransfer> findByDeletedFalseOrderByIdDesc();
 }

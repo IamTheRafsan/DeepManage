@@ -171,7 +171,7 @@ public class StockAdjustmentService {
         if (!roleAuthorization.hasViewStockAdjustmentPermission(userId)) {
             throw new SecurityException("User does not have permission to view stock adjustments");
         }
-        return stockAdjustmentRepository.findByDeletedFalse();
+        return stockAdjustmentRepository.findByDeletedFalseOrderByIdDesc();
     }
 
     // Get stock adjustment by id

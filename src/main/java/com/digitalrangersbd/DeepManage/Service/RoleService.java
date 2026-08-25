@@ -75,7 +75,7 @@ public class RoleService {
 //            throw new SecurityException("User does not have the permission to view role.");
 //        }
 
-        return roleRepository.findByDeletedFalse();
+        return roleRepository.findByDeletedFalseOrderByIdDesc();
     }
 
     //Get roles by id

@@ -11,4 +11,5 @@ public interface DepositCategoryRepository extends JpaRepository<DepositCategory
     boolean existsByNameAndDeletedTrue(String name);
     boolean existsByNameAndDeletedFalseAndIdNot(String name, Long id);
     boolean existsByNameAndDeletedTrueAndIdNot(String name, Long id);
+    java.util.List<DepositCategory> findByDeletedFalseOrderByIdDesc();
 }

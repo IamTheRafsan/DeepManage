@@ -70,7 +70,7 @@ public class CategoryService {
             throw new SecurityException("User does not have permission to view category");
         }
         else {
-            return categoryRepository.findByDeletedFalse();
+            return categoryRepository.findByDeletedFalseOrderByIdDesc();
         }
     }
 

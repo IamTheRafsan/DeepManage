@@ -10,5 +10,6 @@ public interface WeightWastageRepository extends JpaRepository<WeightWastage, Lo
     boolean existsById(Long id);
 
     List<WeightWastage> findByDeletedFalse();
+    List<WeightWastage> findByDeletedFalseOrderByIdDesc();
 
 }

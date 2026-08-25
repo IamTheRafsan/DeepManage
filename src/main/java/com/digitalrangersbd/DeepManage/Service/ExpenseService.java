@@ -101,10 +101,7 @@ public class ExpenseService {
             throw new SecurityException("User does not have the persmission to view expense.");
         }
         else{
-            return expenseRepository.findAll()
-                    .stream()
-                    .filter(outlet -> !outlet.isDeleted())
-                    .toList();
+            return expenseRepository.findByDeletedFalseOrderByIdDesc();
         }
     }
 

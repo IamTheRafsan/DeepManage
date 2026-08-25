@@ -15,8 +15,10 @@ public interface BrandRepository extends JpaRepository<Brand, Long> {
     boolean existsByName(String name);
     boolean existsByCode(String code);
 
-    List<Brand> findByDeletedFalse();
+    List<Brand> findByDeletedFalseOrderByIdDesc();
 
 
     Page<Brand> findByDeletedTrue(Pageable pageable);
+
+    Page<Brand> findByDeletedTrueOrderByIdDesc(Pageable pageable);
 }

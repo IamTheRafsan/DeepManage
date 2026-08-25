@@ -78,11 +78,7 @@ public class OutletService {
             throw new SecurityException("User does not have permission to view outlet");
         }
         else{
-            return outletRepository.findAll()
-                    .stream()
-                    .filter(outlet -> !outlet.isDeleted())
-                    .toList();
-
+            return outletRepository.findByDeletedFalseOrderByIdDesc();
         }
     }
 

@@ -165,7 +165,7 @@ public class WeightWastageService {
         if(!roleAuthorization.hasViewWeightWastagePermission(userId)){
             throw new SecurityException("User does not have the permission to view weight wastage.");
         }
-        return weightWastageRepository.findByDeletedFalse();
+        return weightWastageRepository.findByDeletedFalseOrderByIdDesc();
     }
 
     //View weight wastage by id

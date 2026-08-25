@@ -15,6 +15,7 @@ public interface StockAdjustmentRepository extends JpaRepository<StockAdjustment
 
     // All active (non-deleted) adjustments
     List<StockAdjustment> findByDeletedFalse();
+    List<StockAdjustment> findByDeletedFalseOrderByIdDesc();
 
     java.util.Optional<StockAdjustment> findByIdAndDeletedFalse(Long id);
 

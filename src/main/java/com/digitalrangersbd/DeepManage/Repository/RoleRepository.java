@@ -14,5 +14,7 @@ public interface RoleRepository extends JpaRepository<Role, String> {
     boolean existsByName(String roleName);
 
     List<Role> findByDeletedFalse();
+    @org.springframework.data.jpa.repository.Query("SELECT r FROM Role r WHERE r.deleted = false ORDER BY r.role_id DESC")
+    List<Role> findByDeletedFalseOrderByIdDesc();
 
 }

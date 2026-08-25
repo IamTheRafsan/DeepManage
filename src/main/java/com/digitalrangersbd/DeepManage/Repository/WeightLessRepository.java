@@ -10,5 +10,6 @@ public interface WeightLessRepository extends JpaRepository<WeightLess, Long> {
     boolean existsById(Long id);
 
     List<WeightLess> findByDeletedFalse();
+    List<WeightLess> findByDeletedFalseOrderByIdDesc();
 
 }

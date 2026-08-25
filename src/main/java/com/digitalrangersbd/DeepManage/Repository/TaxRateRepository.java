@@ -7,4 +7,5 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface TaxRateRepository extends JpaRepository<TaxRate, Long> {
     java.util.List<TaxRate> findByDeletedFalse();
+    java.util.List<TaxRate> findByDeletedFalseOrderByIdDesc();
 }

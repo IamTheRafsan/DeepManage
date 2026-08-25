@@ -13,6 +13,7 @@ public interface PaymentTypeRepository extends JpaRepository<PaymentType, Long> 
     boolean existsByName(String name);
 
     List<PaymentType> findByDeletedFalse();
+    List<PaymentType> findByDeletedFalseOrderByIdDesc();
 
 
     Page<PaymentType> findByDeletedTrue(Pageable pageable);

@@ -16,4 +16,5 @@ public interface OutletRepository extends JpaRepository<Outlet, Long> {
 
 
     Page<Outlet> findByDeletedTrue(Pageable pageable);
+    java.util.List<Outlet> findByDeletedFalseOrderByIdDesc();
 }

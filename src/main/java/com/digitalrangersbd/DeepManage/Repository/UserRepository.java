@@ -27,6 +27,8 @@ public interface UserRepository extends JpaRepository<User, String> {
     Optional<User> findByMobile(String mobile);
 
     List<User> findByDeletedFalse();
+    @Query("SELECT u FROM User u WHERE u.deleted = false ORDER BY u.user_id DESC")
+    List<User> findByDeletedFalseOrderByIdDesc();
     Page<User> findByDeletedFalse(Pageable pageable);
 
     Page<User> findByDeleted(boolean deleted, Pageable pageable);

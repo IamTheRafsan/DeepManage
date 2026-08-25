@@ -133,7 +133,7 @@ public class WeightLessService {
             throw new SecurityException("User does not have the permission to view weightless.");
         }
         else{
-            return weightLessRepository.findByDeletedFalse();
+            return weightLessRepository.findByDeletedFalseOrderByIdDesc();
         }
     }
 

@@ -117,7 +117,7 @@ public class PurchaseReturnService {
             throw new SecurityException("User does not have permission to view purchase returns.");
         }
 
-        return purchaseReturnRepository.findByDeletedFalse().stream()
+        return purchaseReturnRepository.findByDeletedFalseOrderByIdDesc().stream()
                 .map(this::mapToResponseDto)
                 .collect(Collectors.toList());
     }

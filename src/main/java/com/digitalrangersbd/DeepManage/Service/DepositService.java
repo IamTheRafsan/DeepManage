@@ -101,10 +101,7 @@ public class DepositService {
             throw new SecurityException("User does not have the persmission to view deposit.");
         }
         else{
-            return depositRepository.findAll()
-                    .stream()
-                    .filter(outlet -> !outlet.isDeleted())
-                    .toList();
+            return depositRepository.findByDeletedFalseOrderByIdDesc();
         }
     }
 

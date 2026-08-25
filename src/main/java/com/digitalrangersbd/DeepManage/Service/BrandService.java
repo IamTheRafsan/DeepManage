@@ -70,7 +70,7 @@ public class BrandService {
             throw new SecurityException("User does not have permission to view brand");
         }
         else {
-            return brandRepository.findByDeletedFalse();
+            return brandRepository.findByDeletedFalseOrderByIdDesc();
         }
     }
 

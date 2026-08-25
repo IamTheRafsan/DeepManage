@@ -23,7 +23,7 @@ public class CouponService {
     }
 
     public List<Coupon> getAllCoupons() {
-        return couponRepository.findByDeletedFalse();
+        return couponRepository.findByDeletedFalseOrderByIdDesc();
     }
 
     public Optional<Coupon> getCouponById(Long id) {

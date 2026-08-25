@@ -199,7 +199,7 @@ public class StockTransferService {
         String userId = UserContext.getUserId();
         roleAuthorization.requirePermission(userId, Permission.VIEW_STOCK);
 
-        return stockTransferRepository.findByDeletedFalse().stream()
+        return stockTransferRepository.findByDeletedFalseOrderByIdDesc().stream()
                 .map(this::mapToResponseDto)
                 .collect(Collectors.toList());
     }

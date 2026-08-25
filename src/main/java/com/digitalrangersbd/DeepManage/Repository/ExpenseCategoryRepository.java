@@ -10,4 +10,5 @@ public interface ExpenseCategoryRepository extends JpaRepository<ExpenseCategory
     boolean existsByNameAndDeletedTrue(String name);
     boolean existsByNameAndDeletedFalseAndIdNot(String name, Long id);
     boolean existsByNameAndDeletedTrueAndIdNot(String name, Long id);
+    java.util.List<ExpenseCategory> findByDeletedFalseOrderByIdDesc();
 }

@@ -65,10 +65,7 @@ public class ExpenseCategoryService {
             throw new SecurityException("User does not have the permission to view expense category");
         }
         else{
-            return expenseCategoryRepository.findAll()
-                    .stream()
-                    .filter(outlet -> !outlet.isDeleted())
-                    .toList();
+            return expenseCategoryRepository.findByDeletedFalseOrderByIdDesc();
         }
     }
 

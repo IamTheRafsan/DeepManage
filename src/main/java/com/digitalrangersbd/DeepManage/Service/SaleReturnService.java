@@ -130,7 +130,7 @@ public class SaleReturnService {
             throw new SecurityException("User does not have permission to view sale returns.");
         }
 
-        List<SaleReturn> saleReturns = saleReturnRepository.findByDeletedFalse();
+        List<SaleReturn> saleReturns = saleReturnRepository.findByDeletedFalseOrderByIdDesc();
         List<SaleReturnResponseDto> response = new ArrayList<>();
 
         for (SaleReturn saleReturn : saleReturns) {

@@ -23,7 +23,7 @@ public class TaxRateService {
     }
 
     public List<TaxRate> getAllTaxRates() {
-        return taxRateRepository.findByDeletedFalse();
+        return taxRateRepository.findByDeletedFalseOrderByIdDesc();
     }
 
     public Optional<TaxRate> getTaxRateById(Long id) {

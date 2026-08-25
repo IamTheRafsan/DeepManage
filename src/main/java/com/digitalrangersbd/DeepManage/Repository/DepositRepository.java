@@ -12,6 +12,7 @@ public interface DepositRepository extends JpaRepository<Deposit, Long> {
     boolean existsById(Long id);
 
     List<Deposit> findByDeletedFalse();
+    List<Deposit> findByDeletedFalseOrderByIdDesc();
 
     @Query("SELECT CASE WHEN COUNT(d) > 0 THEN true ELSE false END FROM Deposit d WHERE d.category.id = :categoryId AND d.deleted = false")
     boolean existsByCategoryIdAndDeletedFalse(@Param("categoryId") Long categoryId);
