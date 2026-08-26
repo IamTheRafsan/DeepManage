@@ -51,7 +51,7 @@ class FinancialReportsTest {
 
         UserContext.setUserId(owner.userId());
         TenantContext.runAs(owner.tenantId(), () -> {
-            var report = profitLossReportService.getProfitLossReport(null, null, null, null, null, null);
+            var report = profitLossReportService.getProfitLossReport(null, null, null, null);
             assertThat(report).isNotNull();
             return null;
         });
