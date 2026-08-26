@@ -36,4 +36,27 @@ public interface PurchaseReturnRepository extends JpaRepository<PurchaseReturn, 
             @Param("endDate") LocalDate endDate,
             @Param("warehouseId") Long warehouseId
     );
+
+    /** Total returned quantity for a single purchase item (across all its returns). */
+    @Query("""
+        SELECT COALESCE(SUM(pri.quantity), 0)
+        FROM PurchaseReturn pr
+        JOIN pr.purchaseReturnItems pri
+        WHERE pr.deleted = false
+          AND pri.purchaseItem.id = :purchaseItemId
+    """)
+    Double sumReturnedQuantityByPurchaseItemId(
+            @Param("purchaseItemId") Long purchaseItemId
+    );
+
+    /** Count of PurchaseReturn documents linked to a single purchase (respects any purchase-level filter upstream). */
+    @Query("""
+        SELECT COUNT(pr)
+        FROM PurchaseReturn pr
+        WHERE pr.deleted = false
+          AND pr.purchase.id = :purchaseId
+    """)
+    long countReturnsByPurchaseId(
+            @Param("purchaseId") Long purchaseId
+    );
 }

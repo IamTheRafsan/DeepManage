@@ -11,6 +11,7 @@ import com.digitalrangersbd.DeepManage.Entity.Purchase;
 import com.digitalrangersbd.DeepManage.Entity.PurchaseItem;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.PurchaseRepository;
+import com.digitalrangersbd.DeepManage.Repository.PurchaseReturnRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,11 +24,14 @@ import java.util.List;
 public class PurchaseReportService {
 
     private final PurchaseRepository purchaseRepository;
+    private final PurchaseReturnRepository purchaseReturnRepository;
     private final RoleAuthorization roleAuthorization;
 
     public PurchaseReportService(PurchaseRepository purchaseRepository,
+                                 PurchaseReturnRepository purchaseReturnRepository,
                                  RoleAuthorization roleAuthorization) {
         this.purchaseRepository = purchaseRepository;
+        this.purchaseReturnRepository = purchaseReturnRepository;
         this.roleAuthorization = roleAuthorization;
     }
 
@@ -73,21 +77,43 @@ public class PurchaseReportService {
 
         List<PurchaseReportPurchaseDto> purchaseDtos = new ArrayList<>();
 
-        double totalCost = 0.0;
-        double totalQuantity = 0.0;
+        BigDecimal grossCost = BigDecimal.ZERO;
+        BigDecimal returnCost = BigDecimal.ZERO;
+        BigDecimal netCost = BigDecimal.ZERO;
+
+        double purchasedQuantity = 0.0;
+        double returnedQuantity = 0.0;
+        double netQuantity = 0.0;
+
+        long totalReturns = 0;
 
         for (Purchase purchase : purchases) {
             PurchaseReportPurchaseDto purchaseDto = mapToPurchaseReportPurchaseDto(purchase);
 
             purchaseDtos.add(purchaseDto);
 
-            totalCost += purchaseDto.getTotalCost() != null ? purchaseDto.getTotalCost() : 0.0;
-            totalQuantity += purchaseDto.getTotalQuantity() != null ? purchaseDto.getTotalQuantity() : 0.0;
+            grossCost = grossCost.add(purchaseDto.getGrossCost());
+            returnCost = returnCost.add(purchaseDto.getReturnCost());
+            netCost = netCost.add(purchaseDto.getNetCost());
+
+            purchasedQuantity += purchaseDto.getGrossQuantity();
+            returnedQuantity += purchaseDto.getReturnedQuantity();
+            netQuantity += purchaseDto.getNetQuantity();
+
+            totalReturns += purchaseReturnRepository.countReturnsByPurchaseId(purchase.getId());
         }
 
         report.setTotalPurchases((long) purchases.size());
-        report.setTotalCost(totalCost);
-        report.setTotalQuantity(totalQuantity);
+        report.setTotalReturns(totalReturns);
+
+        report.setGrossCost(grossCost);
+        report.setReturnCost(returnCost);
+        report.setNetCost(netCost);
+
+        report.setPurchasedQuantity(purchasedQuantity);
+        report.setReturnedQuantity(returnedQuantity);
+        report.setNetQuantity(netQuantity);
+
         report.setPurchases(purchaseDtos);
 
         return report;
@@ -130,8 +156,13 @@ public class PurchaseReportService {
 
         List<PurchaseReportItemDto> itemDtos = new ArrayList<>();
 
-        double purchaseTotalCost = 0.0;
-        double purchaseTotalQuantity = 0.0;
+        BigDecimal grossCost = BigDecimal.ZERO;
+        BigDecimal returnCost = BigDecimal.ZERO;
+        BigDecimal netCost = BigDecimal.ZERO;
+
+        double grossQuantity = 0.0;
+        double returnedQuantity = 0.0;
+        double netQuantity = 0.0;
 
         if (purchase.getPurchaseItem() != null) {
             for (PurchaseItem item : purchase.getPurchaseItem()) {
@@ -139,19 +170,30 @@ public class PurchaseReportService {
 
                 itemDtos.add(itemDto);
 
-                purchaseTotalCost += itemDto.getTotal() != null ? itemDto.getTotal().doubleValue() : 0.0;
-                purchaseTotalQuantity += itemDto.getQuantity() != null ? itemDto.getQuantity() : 0.0;
+                grossCost = grossCost.add(itemDto.getGrossTotal());
+                returnCost = returnCost.add(itemDto.getReturnTotal());
+                netCost = netCost.add(itemDto.getNetTotal());
+
+                grossQuantity += itemDto.getPurchasedQuantity();
+                returnedQuantity += itemDto.getReturnedQuantity();
+                netQuantity += itemDto.getNetQuantity();
             }
         }
 
-        dto.setTotalCost(purchaseTotalCost);
-        dto.setTotalQuantity(purchaseTotalQuantity);
+        dto.setGrossCost(grossCost);
+        dto.setReturnCost(returnCost);
+        dto.setNetCost(netCost);
+
+        dto.setGrossQuantity(grossQuantity);
+        dto.setReturnedQuantity(returnedQuantity);
+        dto.setNetQuantity(netQuantity);
+
         dto.setItems(itemDtos);
 
         return dto;
     }
 
-    // ---- Map PurchaseItem entity to clean item DTO
+    // ---- Map PurchaseItem entity to clean item DTO (gross / return / net)
     private PurchaseReportItemDto mapToPurchaseReportItemDto(PurchaseItem item) {
 
         PurchaseReportItemDto dto = new PurchaseReportItemDto();
@@ -159,11 +201,30 @@ public class PurchaseReportService {
         dto.setId(item.getId());
 
         BigDecimal price = item.getPrice();
-        double quantity = item.getQuantity();
+        double purchasedQuantity = item.getQuantity();
+
+        Double returnedQuantityValue =
+                purchaseReturnRepository.sumReturnedQuantityByPurchaseItemId(item.getId());
+
+        double returnedQuantity = returnedQuantityValue != null
+                ? returnedQuantityValue
+                : 0.0;
+
+        double netQuantity = purchasedQuantity - returnedQuantity;
+
+        BigDecimal grossTotal = price.multiply(BigDecimal.valueOf(purchasedQuantity));
+        BigDecimal returnTotal = price.multiply(BigDecimal.valueOf(returnedQuantity));
+        BigDecimal netTotal = grossTotal.subtract(returnTotal);
 
         dto.setPrice(price);
-        dto.setQuantity(quantity);
-        dto.setTotal(price.multiply(BigDecimal.valueOf(quantity)));
+
+        dto.setPurchasedQuantity(purchasedQuantity);
+        dto.setReturnedQuantity(returnedQuantity);
+        dto.setNetQuantity(netQuantity);
+
+        dto.setGrossTotal(grossTotal);
+        dto.setReturnTotal(returnTotal);
+        dto.setNetTotal(netTotal);
 
         if (item.getProduct() != null) {
             Product product = item.getProduct();
@@ -190,130 +251,5 @@ public class PurchaseReportService {
         String last = lastName != null ? lastName : "";
 
         return (first + " " + last).trim();
-    }
-
-    // All purchases
-    public PurchaseReportResponseDto getAllPurchaseReport() {
-        checkPermission();
-
-        List<Purchase> purchases = purchaseRepository.findByDeletedFalse();
-
-        return buildReport(purchases);
-    }
-
-    // By date range
-    public PurchaseReportResponseDto getPurchaseByDateRange(LocalDate startDate, LocalDate endDate) {
-        checkPermission();
-
-        List<Purchase> purchases =
-                purchaseRepository.findByDeletedFalseAndPurchaseDateBetween(startDate, endDate);
-
-        return buildReport(purchases);
-    }
-
-    // By warehouse
-    public PurchaseReportResponseDto getPurchaseByWarehouse(Long warehouseId) {
-        checkPermission();
-
-        List<Purchase> purchases =
-                purchaseRepository.findByDeletedFalseAndWarehouseId(warehouseId);
-
-        return buildReport(purchases);
-    }
-
-    // By supplier
-    public PurchaseReportResponseDto getPurchaseBySupplier(String supplierId) {
-        checkPermission();
-
-        List<Purchase> purchases =
-                purchaseRepository.getActivePurchasesBySupplier(supplierId);
-
-        return buildReport(purchases);
-    }
-
-    // By purchasedBy
-    public PurchaseReportResponseDto getPurchaseByPurchasedBy(String userId) {
-        checkPermission();
-
-        List<Purchase> purchases =
-                purchaseRepository.getActivePurchasesByPurchasedBy(userId);
-
-        return buildReport(purchases);
-    }
-
-    // By product
-    public PurchaseReportResponseDto getPurchaseByProduct(Long productId) {
-        checkPermission();
-
-        List<Purchase> purchases =
-                purchaseRepository.findByDeletedFalseAndProductId(productId);
-
-        return buildReport(purchases);
-    }
-
-    // By payment type
-    public PurchaseReportResponseDto getPurchaseByPaymentType(Long paymentTypeId) {
-        checkPermission();
-
-        List<Purchase> purchases =
-                purchaseRepository.findByDeletedFalseAndPaymentTypeId(paymentTypeId);
-
-        return buildReport(purchases);
-    }
-
-    // Date range + warehouse
-    public PurchaseReportResponseDto getPurchaseByDateRangeAndWarehouse(
-            LocalDate startDate, LocalDate endDate, Long warehouseId) {
-
-        checkPermission();
-
-        List<Purchase> purchases =
-                purchaseRepository.findByDeletedFalseAndPurchaseDateBetweenAndWarehouseId(
-                        startDate, endDate, warehouseId
-                );
-
-        return buildReport(purchases);
-    }
-
-    // Date range + supplier
-    public PurchaseReportResponseDto getPurchaseByDateRangeAndSupplier(
-            LocalDate startDate, LocalDate endDate, String supplierId) {
-
-        checkPermission();
-
-        List<Purchase> purchases =
-                purchaseRepository.getActivePurchasesByDateRangeAndSupplier(
-                        startDate, endDate, supplierId
-                );
-
-        return buildReport(purchases);
-    }
-
-    // Date range + purchasedBy
-    public PurchaseReportResponseDto getPurchaseByDateRangeAndPurchasedBy(
-            LocalDate startDate, LocalDate endDate, String userId) {
-
-        checkPermission();
-
-        List<Purchase> purchases =
-                purchaseRepository.getActivePurchasesByDateRangeAndPurchasedBy(
-                        startDate, endDate, userId
-                );
-
-        return buildReport(purchases);
-    }
-
-    // Date range + payment type
-    public PurchaseReportResponseDto getPurchaseByDateRangeAndPaymentType(
-            LocalDate startDate, LocalDate endDate, Long paymentTypeId) {
-
-        checkPermission();
-
-        List<Purchase> purchases =
-                purchaseRepository.findByDeletedFalseAndPurchaseDateBetweenAndPaymentTypeId(
-                        startDate, endDate, paymentTypeId
-                );
-
-        return buildReport(purchases);
     }
 }

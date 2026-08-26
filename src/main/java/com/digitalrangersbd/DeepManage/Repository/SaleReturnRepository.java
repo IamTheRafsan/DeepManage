@@ -89,4 +89,15 @@ public interface SaleReturnRepository extends JpaRepository<SaleReturn, Long> {
             @Param("endDate") LocalDate endDate,
             @Param("outletId") Long outletId
     );
+
+    /** Count of SaleReturn documents linked to a single sale (respects any sale-level filter upstream). */
+    @Query("""
+        SELECT COUNT(sr)
+        FROM SaleReturn sr
+        WHERE sr.deleted = false
+          AND sr.sale.id = :saleId
+    """)
+    long countReturnsBySaleId(
+            @Param("saleId") Long saleId
+    );
 }

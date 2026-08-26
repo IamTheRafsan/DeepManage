@@ -99,9 +99,7 @@ public class SaleReportService {
             returnedQuantity += saleDto.getReturnedQuantity();
             netQuantity += saleDto.getNetQuantity();
 
-            if (saleDto.getReturnedQuantity() > 0) {
-                totalReturns++;
-            }
+            totalReturns += saleReturnRepository.countReturnsBySaleId(sale.getId());
         }
 
         report.setTotalSales((long) sales.size());

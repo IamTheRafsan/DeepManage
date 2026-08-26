@@ -1,43 +1,29 @@
 package com.digitalrangersbd.DeepManage.Dto;
 
+import java.math.BigDecimal;
 import java.util.List;
 
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@Getter
+@Setter
+@AllArgsConstructor
+@NoArgsConstructor
 public class PurchaseReportResponseDto {
 
     private Long totalPurchases;
-    private Double totalCost;
-    private Double totalQuantity;
+    private Long totalReturns;
+
+    private BigDecimal grossCost;
+    private BigDecimal returnCost;
+    private BigDecimal netCost;
+
+    private double purchasedQuantity;
+    private double returnedQuantity;
+    private double netQuantity;
+
     private List<PurchaseReportPurchaseDto> purchases;
-
-    public Long getTotalPurchases() {
-        return totalPurchases;
-    }
-
-    public void setTotalPurchases(Long totalPurchases) {
-        this.totalPurchases = totalPurchases;
-    }
-
-    public Double getTotalCost() {
-        return totalCost;
-    }
-
-    public void setTotalCost(Double totalCost) {
-        this.totalCost = totalCost;
-    }
-
-    public Double getTotalQuantity() {
-        return totalQuantity;
-    }
-
-    public void setTotalQuantity(Double totalQuantity) {
-        this.totalQuantity = totalQuantity;
-    }
-
-    public List<PurchaseReportPurchaseDto> getPurchases() {
-        return purchases;
-    }
-
-    public void setPurchases(List<PurchaseReportPurchaseDto> purchases) {
-        this.purchases = purchases;
-    }
 }
