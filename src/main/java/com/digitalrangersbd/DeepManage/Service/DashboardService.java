@@ -1,14 +1,21 @@
 package com.digitalrangersbd.DeepManage.Service;
 
 import com.digitalrangersbd.DeepManage.Dto.DashboardSummaryDto;
+import com.digitalrangersbd.DeepManage.Dto.DailySalesProjection;
 import com.digitalrangersbd.DeepManage.Dto.LowStockAlertDto;
+import com.digitalrangersbd.DeepManage.Dto.RecentTransactionDto;
+import com.digitalrangersbd.DeepManage.Dto.TopProductDto;
 import com.digitalrangersbd.DeepManage.Repository.*;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import com.digitalrangersbd.DeepManage.Enum.PaymentStatus;
 import com.digitalrangersbd.DeepManage.Entity.Product;
 import java.util.stream.Collectors;
@@ -19,6 +26,7 @@ public class DashboardService {
 
     private final SaleRepository saleRepository;
     private final SaleReturnRepository saleReturnRepository;
+    private final SaleBatchRepository saleBatchRepository;
     private final PurchaseRepository purchaseRepository;
     private final ExpenseRepository expenseRepository;
     private final DepositRepository depositRepository;
@@ -26,11 +34,13 @@ public class DashboardService {
     private final ProductStockRepository productStockRepository;
 
     public DashboardService(SaleRepository saleRepository, SaleReturnRepository saleReturnRepository,
-                            PurchaseRepository purchaseRepository, ExpenseRepository expenseRepository, 
-                            DepositRepository depositRepository, ProductRepository productRepository, 
+                            SaleBatchRepository saleBatchRepository,
+                            PurchaseRepository purchaseRepository, ExpenseRepository expenseRepository,
+                            DepositRepository depositRepository, ProductRepository productRepository,
                             ProductStockRepository productStockRepository) {
         this.saleRepository = saleRepository;
         this.saleReturnRepository = saleReturnRepository;
+        this.saleBatchRepository = saleBatchRepository;
         this.purchaseRepository = purchaseRepository;
         this.expenseRepository = expenseRepository;
         this.depositRepository = depositRepository;
@@ -77,6 +87,26 @@ public class DashboardService {
                 .map(this::toLowStockAlertDto)
                 .collect(Collectors.toList());
 
+        // 7-day gross sales trend, densified to one entry per day (oldest first, ending today).
+        LocalDate trendStart = today.minusDays(6);
+        Map<LocalDate, BigDecimal> salesByDay = new HashMap<>();
+        for (DailySalesProjection row : saleRepository.getDailySalesByDateRange(trendStart, today)) {
+            if (row.getDay() != null) {
+                salesByDay.put(row.getDay(), row.getTotal() != null ? row.getTotal() : BigDecimal.ZERO);
+            }
+        }
+        List<Double> revenueTrend = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            BigDecimal amount = salesByDay.getOrDefault(trendStart.plusDays(i), BigDecimal.ZERO);
+            revenueTrend.add(amount != null ? amount.doubleValue() : 0.0);
+        }
+
+        // Recent activity and best sellers (top 5 each).
+        Pageable topFive = PageRequest.of(0, 5);
+        List<RecentTransactionDto> recentSales = saleRepository.findRecentSales(topFive);
+        List<RecentTransactionDto> recentPurchases = purchaseRepository.findRecentPurchases(topFive);
+        List<TopProductDto> topProducts = saleBatchRepository.findTopSellingProducts(topFive);
+
         return DashboardSummaryDto.builder()
                 .todaySales(netTodaySales)
                 .todaySalesCount((int) todaySalesCount)
@@ -93,6 +123,10 @@ public class DashboardService {
                 .monthlySales(netMonthlySales)
                 .monthlyProfit(monthlyProfit)
                 .lowStockAlerts(alerts)
+                .revenueTrend(revenueTrend)
+                .recentSales(recentSales)
+                .recentPurchases(recentPurchases)
+                .topProducts(topProducts)
                 .build();
     }
 

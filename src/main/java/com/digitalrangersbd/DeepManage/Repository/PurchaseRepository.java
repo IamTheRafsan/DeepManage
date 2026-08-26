@@ -1,5 +1,6 @@
 package com.digitalrangersbd.DeepManage.Repository;
 
+import com.digitalrangersbd.DeepManage.Dto.RecentTransactionDto;
 import com.digitalrangersbd.DeepManage.Dto.SupplierReportDto;
 import com.digitalrangersbd.DeepManage.Dto.SupplierReportSummaryDto;
 import com.digitalrangersbd.DeepManage.Entity.Purchase;
@@ -175,6 +176,28 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
         WHERE p.deleted = false AND p.paymentStatus <> :paid
     """)
     BigDecimal getTotalPurchaseDue(@Param("paid") PaymentStatus paid);
+
+    // ---- Dashboard queries ----
+
+    // Most recent purchases for the dashboard activity feed (limit via Pageable, e.g.
+    // PageRequest.of(0, 5)). LEFT JOIN so purchases with no supplier on record are still included.
+    @Query("""
+        SELECT new com.digitalrangersbd.DeepManage.Dto.RecentTransactionDto(
+            p.id,
+            p.reference,
+            CONCAT(
+                COALESCE(sup.firstName, ''),
+                CASE WHEN sup.lastName IS NOT NULL AND sup.lastName <> '' THEN CONCAT(' ', sup.lastName) ELSE '' END
+            ),
+            p.purchaseDate,
+            p.totalAmount
+        )
+        FROM Purchase p
+        LEFT JOIN p.supplier sup
+        WHERE p.deleted = false
+        ORDER BY p.purchaseDate DESC, p.id DESC
+    """)
+    List<RecentTransactionDto> findRecentPurchases(Pageable pageable);
 
     //Filter Ui for Purchase Report
     @Query("""

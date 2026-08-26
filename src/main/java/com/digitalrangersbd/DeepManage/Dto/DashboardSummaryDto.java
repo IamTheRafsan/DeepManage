@@ -27,4 +27,15 @@ public class DashboardSummaryDto {
     private double monthlyProfit;
     @Builder.Default
     private List<LowStockAlertDto> lowStockAlerts = new ArrayList<>();
+    // Gross sales for the last 7 calendar days, oldest first, ending today. Always 7 entries.
+    @Builder.Default
+    private List<Double> revenueTrend = new ArrayList<>();
+    // Five most recent sales / purchases for the activity feed, newest first.
+    @Builder.Default
+    private List<RecentTransactionDto> recentSales = new ArrayList<>();
+    @Builder.Default
+    private List<RecentTransactionDto> recentPurchases = new ArrayList<>();
+    // Five best-selling products (all-time) by quantity sold.
+    @Builder.Default
+    private List<TopProductDto> topProducts = new ArrayList<>();
 }

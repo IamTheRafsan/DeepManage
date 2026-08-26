@@ -2,6 +2,8 @@ package com.digitalrangersbd.DeepManage.Repository;
 
 import com.digitalrangersbd.DeepManage.Dto.CustomerReportDetailsDto;
 import com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto;
+import com.digitalrangersbd.DeepManage.Dto.DailySalesProjection;
+import com.digitalrangersbd.DeepManage.Dto.RecentTransactionDto;
 import com.digitalrangersbd.DeepManage.Entity.Sale;
 import com.digitalrangersbd.DeepManage.Enum.PaymentStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -136,6 +138,43 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
     """)
     BigDecimal getTotalCogsByDateRange(@Param("startDate") LocalDate startDate,
                                        @Param("endDate") LocalDate endDate);
+
+    // ---- Dashboard queries ----
+
+    // Gross sales per day over a date range (for the 7-day trend). Days with no sales
+    // are simply absent from the result and densified to zero in DashboardService.
+    @Query("""
+        SELECT s.saleDate AS day, COALESCE(SUM(si.price * si.quantity), 0) AS total
+        FROM Sale s
+        JOIN s.saleItem si
+        WHERE s.deleted = false
+          AND s.saleDate BETWEEN :startDate AND :endDate
+        GROUP BY s.saleDate
+    """)
+    List<DailySalesProjection> getDailySalesByDateRange(
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
+    );
+
+    // Most recent sales for the dashboard activity feed (limit via Pageable, e.g.
+    // PageRequest.of(0, 5)). LEFT JOIN so walk-in sales with no customer are still included.
+    @Query("""
+        SELECT new com.digitalrangersbd.DeepManage.Dto.RecentTransactionDto(
+            s.id,
+            s.reference,
+            CONCAT(
+                COALESCE(c.firstName, ''),
+                CASE WHEN c.lastName IS NOT NULL AND c.lastName <> '' THEN CONCAT(' ', c.lastName) ELSE '' END
+            ),
+            s.saleDate,
+            s.totalAmount
+        )
+        FROM Sale s
+        LEFT JOIN s.customer c
+        WHERE s.deleted = false
+        ORDER BY s.saleDate DESC, s.id DESC
+    """)
+    List<RecentTransactionDto> findRecentSales(Pageable pageable);
 
     //Filter UI for Sale Report
     @Query("""
