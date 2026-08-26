@@ -24,12 +24,10 @@ public class ProfitLossReportController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(required = false) Long outletId,
-            @RequestParam(required = false) Long warehouseId,
-            @RequestParam(required = false) Long expenseCategoryId,
-            @RequestParam(required = false) Long depositCategoryId) {
+            @RequestParam(required = false) Long warehouseId) {
         try {
             return ResponseEntity.ok(profitLossReportService.getProfitLossReport(
-                    startDate, endDate, outletId, warehouseId, expenseCategoryId, depositCategoryId));
+                    startDate, endDate, outletId, warehouseId));
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         } catch (Exception e) {
