@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -48,62 +49,64 @@ public class StockReportService {
                                                 String status, Pageable pageable) {
         //checkPermission();
 
-        // Get paginated products
-        Page<Product> productPage = productRepository.findFilteredProducts(categoryId, pageable);
-        List<Long> productIds = productPage.getContent().stream()
-                .map(Product::getId)
+        boolean statusFilterActive = status != null && !status.isEmpty();
+
+        // Fast path: no status filter, so the DB can paginate the product list directly.
+        if (!statusFilterActive) {
+            Page<Product> productPage = productRepository.findFilteredProducts(categoryId, pageable);
+            if (productPage.isEmpty()) {
+                return new PageImpl<>(Collections.emptyList(), pageable, productPage.getTotalElements());
+            }
+            List<ProductStockDto> dtos = buildDtos(productPage.getContent(), warehouseId, outletId);
+            return new PageImpl<>(dtos, pageable, productPage.getTotalElements());
+        }
+
+        // Status is DERIVED from stock movements (not a stored column), so it cannot be filtered
+        // in the product query. Compute the whole filtered set, filter by status, then paginate the
+        // result — otherwise page metadata (totalElements / last) is wrong and rows get dropped.
+        List<Product> allProducts = productRepository
+                .findFilteredProducts(categoryId, Pageable.unpaged()).getContent();
+        List<ProductStockDto> filtered = buildDtos(allProducts, warehouseId, outletId).stream()
+                .filter(dto -> dto.getStockStatus().name().equals(status))
+                .sorted(Comparator.comparing(ProductStockDto::getProductId))
                 .collect(Collectors.toList());
-
-        if (productIds.isEmpty()) {
-            return new PageImpl<>(Collections.emptyList(), pageable, 0);
-        }
-
-        // Batch queries
-        Map<Long, BigDecimal> purchasedMap = getPurchasedQuantityMap(warehouseId, productIds);
-        Map<Long, BigDecimal> soldMap = getSoldQuantityMap(outletId, productIds);
-        Map<Long, BigDecimal> returnedMap = getReturnedQuantityMap(outletId, productIds);
-        Map<Long, BigDecimal> transferredInMap = getTransferredInQuantityMap(outletId, productIds);
-        Map<Long, BigDecimal> transferredOutMap = getTransferredOutQuantityMap(warehouseId, productIds);
-        Map<Long, ProductAdjustmentData> adjustmentMap = getAdjustmentMap(warehouseId, outletId, productIds);
-        Map<Long, BigDecimal> weightLessMap = getWeightLessQuantityMap(warehouseId, productIds);
-        Map<Long, BigDecimal> weightWastageMap = getWeightWastageQuantityMap(warehouseId, productIds);
-
-        List<ProductStockDto> dtos = new ArrayList<>();
-        for (Product product : productPage.getContent()) {
-            ProductStockDto dto = buildProductStockDto(product, purchasedMap, soldMap, returnedMap,
-                    transferredInMap, transferredOutMap, adjustmentMap, weightLessMap, weightWastageMap);
-            dtos.add(dto);
-        }
-
-        // Apply status filter in memory
-        if (status != null && !status.isEmpty()) {
-            dtos = dtos.stream()
-                    .filter(dto -> dto.getStockStatus().name().equals(status))
-                    .collect(Collectors.toList());
-        }
-
-        return new PageImpl<>(dtos, pageable, productPage.getTotalElements());
+        return paginate(filtered, pageable);
     }
 
     @Transactional(readOnly = true)
     public Page<ProductStockDto> getDeadStockReport(Long warehouseId, Long outletId, Long categoryId,
                                                     String status, Integer daysThreshold, Pageable pageable) {
         checkPermission();
-        
-        int days = daysThreshold != null ? daysThreshold : 90;
-        java.time.LocalDate thresholdDate = java.time.LocalDate.now().minusDays(days);
 
-        // Get paginated dead stock products
-        Page<Product> productPage = productRepository.findDeadStockProducts(categoryId, thresholdDate, pageable);
-        List<Long> productIds = productPage.getContent().stream()
+        int days = daysThreshold != null ? daysThreshold : 90;
+        LocalDate thresholdDate = LocalDate.now().minusDays(days);
+
+        // Dead stock always needs post-computation filtering (currentStock > 0, plus an optional
+        // status), which the DB query can't express. Compute the full set, filter, then paginate so
+        // the page total reflects the rows actually returned.
+        List<Product> allProducts = productRepository
+                .findDeadStockProducts(categoryId, thresholdDate, Pageable.unpaged()).getContent();
+
+        boolean statusFilterActive = status != null && !status.isEmpty();
+        List<ProductStockDto> filtered = buildDtos(allProducts, warehouseId, outletId).stream()
+                // Only products that actually have stock on hand are "dead stock".
+                .filter(dto -> dto.getCurrentStock().compareTo(BigDecimal.ZERO) > 0)
+                .filter(dto -> !statusFilterActive || dto.getStockStatus().name().equals(status))
+                .sorted(Comparator.comparing(ProductStockDto::getProductId))
+                .collect(Collectors.toList());
+
+        return paginate(filtered, pageable);
+    }
+
+    /** Builds a ProductStockDto for every product, batching all movement lookups by product id. */
+    private List<ProductStockDto> buildDtos(List<Product> products, Long warehouseId, Long outletId) {
+        if (products.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<Long> productIds = products.stream()
                 .map(Product::getId)
                 .collect(Collectors.toList());
 
-        if (productIds.isEmpty()) {
-            return new PageImpl<>(Collections.emptyList(), pageable, 0);
-        }
-
-        // Batch queries
         Map<Long, BigDecimal> purchasedMap = getPurchasedQuantityMap(warehouseId, productIds);
         Map<Long, BigDecimal> soldMap = getSoldQuantityMap(outletId, productIds);
         Map<Long, BigDecimal> returnedMap = getReturnedQuantityMap(outletId, productIds);
@@ -114,24 +117,21 @@ public class StockReportService {
         Map<Long, BigDecimal> weightWastageMap = getWeightWastageQuantityMap(warehouseId, productIds);
 
         List<ProductStockDto> dtos = new ArrayList<>();
-        for (Product product : productPage.getContent()) {
-            ProductStockDto dto = buildProductStockDto(product, purchasedMap, soldMap, returnedMap,
-                    transferredInMap, transferredOutMap, adjustmentMap, weightLessMap, weightWastageMap);
-                    
-            // Only include products that actually have stock > 0
-            if (dto.getCurrentStock().compareTo(BigDecimal.ZERO) > 0) {
-                dtos.add(dto);
-            }
+        for (Product product : products) {
+            dtos.add(buildProductStockDto(product, purchasedMap, soldMap, returnedMap,
+                    transferredInMap, transferredOutMap, adjustmentMap, weightLessMap, weightWastageMap));
         }
+        return dtos;
+    }
 
-        // Apply status filter in memory if any (though typically dead stock shouldn't filter by OUT_OF_STOCK)
-        if (status != null && !status.isEmpty()) {
-            dtos = dtos.stream()
-                    .filter(dto -> dto.getStockStatus().name().equals(status))
-                    .collect(Collectors.toList());
+    /** Manual pagination over an already-computed list, preserving a correct total element count. */
+    private Page<ProductStockDto> paginate(List<ProductStockDto> list, Pageable pageable) {
+        int start = (int) pageable.getOffset();
+        if (start >= list.size()) {
+            return new PageImpl<>(Collections.emptyList(), pageable, list.size());
         }
-
-        return new PageImpl<>(dtos, pageable, productPage.getTotalElements());
+        int end = Math.min(start + pageable.getPageSize(), list.size());
+        return new PageImpl<>(new ArrayList<>(list.subList(start, end)), pageable, list.size());
     }
 
     private ProductStockDto buildProductStockDto(Product product,
@@ -170,9 +170,13 @@ public class StockReportService {
                 .subtract(weightWastage)
                 .subtract(adjustment.negative);
 
-        // Calculate stock value
+        // Stock value on two bases:
+        //   stockValue     = retail value  (currentStock × selling price) — potential revenue
+        //   stockCostValue = cost value    (currentStock × cost price)    — inventory asset at cost
         BigDecimal price = product.getPrice() != null ? product.getPrice() : BigDecimal.ZERO;
+        BigDecimal costPrice = product.getCostPrice() != null ? product.getCostPrice() : BigDecimal.ZERO;
         BigDecimal stockValue = currentStock.multiply(price);
+        BigDecimal stockCostValue = currentStock.multiply(costPrice);
 
         // Determine stock status
         StockStatus stockStatus;
@@ -191,10 +195,12 @@ public class StockReportService {
                 .brandName(product.getBrand() != null ? product.getBrand().getName() : null)
                 .categoryName(product.getCategory() != null ? product.getCategory().getName() : null)
                 .price(price)
+                .costPrice(costPrice)
                 .minimumStockLevel(minimumStockLevel)
                 .openingStock(openingStock)
                 .currentStock(currentStock)
                 .stockValue(stockValue)
+                .stockCostValue(stockCostValue)
                 .totalPurchased(purchased)
                 .totalSold(sold)
                 .totalReturned(returned)

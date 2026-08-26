@@ -17,11 +17,13 @@ public class ProductStockDto {
     private String productCode;
     private String brandName;
     private String categoryName;
-    private BigDecimal price;
+    private BigDecimal price;          // unit selling price
+    private BigDecimal costPrice;      // unit cost price
     private BigDecimal minimumStockLevel;
     private BigDecimal openingStock;
     private BigDecimal currentStock;
-    private BigDecimal stockValue;
+    private BigDecimal stockValue;     // retail value: currentStock × selling price
+    private BigDecimal stockCostValue; // cost value:   currentStock × cost price
 
     // Stock movements
     private BigDecimal totalPurchased;
