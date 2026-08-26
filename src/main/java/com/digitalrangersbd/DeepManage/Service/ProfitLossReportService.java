@@ -1,6 +1,7 @@
 package com.digitalrangersbd.DeepManage.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.*;
@@ -12,7 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.*;
-import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Profit & Loss Report Service
@@ -23,13 +24,16 @@ import java.util.stream.Collectors;
  *   Sale Returns        = sum(returnItem.price × returnItem.quantity) [for matching returns]
  *   Net Revenue         = Gross Revenue - Sale Returns
  *
- *   COGS (net)          = sum(costPriceAtSale × qty sold) - purchase return value
- *                       (costPriceAtSale is the cost snapshot recorded at time of sale)
+ *   COGS                = sum(costPriceAtSale × qty sold)
+ *                       (cost of goods actually sold; costPriceAtSale is the cost
+ *                        snapshot recorded at time of sale. Purchase returns are NOT
+ *                        deducted here — they adjust inventory / purchases, not the
+ *                        cost of the goods that were sold.)
  *
- *   Gross Profit        = Net Revenue - COGS (net)
+ *   Gross Profit        = Net Revenue - COGS
  *   Gross Profit Margin = Gross Profit / Net Revenue × 100
  *
- *   Operating Expenses  = Expenses in period (filtered by outlet/warehouse/category)
+ *   Operating Expenses  = Expenses in period (filtered by outlet/warehouse)
  *   Operating Profit    = Gross Profit - Operating Expenses
  *   Operating Margin    = Operating Profit / Net Revenue × 100
  *
@@ -38,6 +42,9 @@ import java.util.stream.Collectors;
  *
  *   Other Income        = Deposits shown separately for informational purposes
  *                         (capital injections / loans are financing flows, NOT trading income)
+ *
+ * All monetary aggregation is done in BigDecimal; values are converted to double
+ * (rounded to 2 decimal places) only at the DTO boundary.
  */
 @Service
 @Transactional
@@ -88,17 +95,18 @@ public class ProfitLossReportService {
 
         // Gross Revenue = sum of line-item price × quantity
         BigDecimal grossRevenue = sales.stream()
-                .flatMap(s -> s.getSaleItem().stream())
+                .flatMap(s -> safeStream(s.getSaleItem()))
                 .map(item -> item.getPrice() != null
                         ? item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()))
                         : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         int totalSalesCount = sales.size();
-        double averageSaleValue = totalSalesCount > 0
-                ? grossRevenue.doubleValue() / totalSalesCount : 0.0;
+        BigDecimal averageSaleValue = totalSalesCount > 0
+                ? grossRevenue.divide(BigDecimal.valueOf(totalSalesCount), 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
 
-        // ── 2. SALE RETURNS (filtered by same outlet + date range) ──────────────
+        // ── 2. SALE RETURNS (by return date + same outlet) ──────────────────────
         BigDecimal totalSaleReturns = saleReturnRepository
                 .getTotalReturnAmountByFilters(startDate, endDate, outletId);
         if (totalSaleReturns == null) totalSaleReturns = BigDecimal.ZERO;
@@ -109,11 +117,13 @@ public class ProfitLossReportService {
         // Net Revenue = Gross Revenue − Sale Returns
         BigDecimal netRevenue = grossRevenue.subtract(totalSaleReturns);
 
-        // ── 3. COGS (cost of goods sold from sale snapshots) ────────────────────
-        // Use costPriceAtSale (snapshot recorded at time of sale) or fall back to
-        // current product cost price. This is the most accurate COGS measure.
-        BigDecimal grossCogs = sales.stream()
-                .flatMap(s -> s.getSaleItem().stream())
+        // ── 3. COGS = cost of goods actually sold (perpetual / specific cost) ────
+        // Uses costPriceAtSale snapshot, falling back to current product cost.
+        // Purchase returns are NOT deducted: COGS already reflects only the goods
+        // that were sold, so subtracting supplier returns would understate COGS and
+        // overstate profit. (Matches SaleRepository.getTotalCogsByDateRange.)
+        BigDecimal totalCogs = sales.stream()
+                .flatMap(s -> safeStream(s.getSaleItem()))
                 .map(item -> {
                     BigDecimal cost = item.getCostPriceAtSale() != null
                             ? item.getCostPriceAtSale()
@@ -124,114 +134,110 @@ public class ProfitLossReportService {
                 })
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        // Purchase Returns reduce the effective purchase cost (COGS adjustment)
-        BigDecimal purchaseReturnValue = purchaseReturnRepository
-                .getTotalPurchaseReturnAmountByFilters(startDate, endDate, warehouseId);
-        if (purchaseReturnValue == null) purchaseReturnValue = BigDecimal.ZERO;
-
-        // Net COGS = gross COGS − purchase returns (restocked goods cost recovered)
-        BigDecimal totalCogs = grossCogs.subtract(purchaseReturnValue);
-        if (totalCogs.compareTo(BigDecimal.ZERO) < 0) totalCogs = BigDecimal.ZERO;
-
-        // Purchase count is informational (not used in P&L formula directly)
+        // Purchases + purchase returns are informational only (NOT part of COGS).
         List<Purchase> purchases = purchaseRepository.findPurchaseReportByFilters(
                 startDate, endDate, warehouseId, null, null, null, null, null);
         int totalPurchasesCount = purchases.size();
         BigDecimal totalPurchasesCost = purchases.stream()
-                .flatMap(p -> p.getPurchaseItem().stream())
+                .flatMap(p -> safeStream(p.getPurchaseItem()))
                 .map(item -> item.getPrice() != null
                         ? item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()))
                         : BigDecimal.ZERO)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
-        double averagePurchaseValue = totalPurchasesCount > 0
-                ? totalPurchasesCost.doubleValue() / totalPurchasesCount : 0.0;
+        BigDecimal averagePurchaseValue = totalPurchasesCount > 0
+                ? totalPurchasesCost.divide(BigDecimal.valueOf(totalPurchasesCount), 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
+
+        BigDecimal purchaseReturnValue = purchaseReturnRepository
+                .getTotalPurchaseReturnAmountByFilters(startDate, endDate, warehouseId);
+        if (purchaseReturnValue == null) purchaseReturnValue = BigDecimal.ZERO;
 
         // ── 4. GROSS PROFIT ──────────────────────────────────────────────────────
-        double netRevVal  = netRevenue.doubleValue();
-        double cogsVal    = totalCogs.doubleValue();
-        double grossProfit = netRevVal - cogsVal;
-        double grossProfitMargin = netRevVal > 0 ? (grossProfit / netRevVal) * 100 : 0;
+        BigDecimal grossProfit = netRevenue.subtract(totalCogs);
+        double grossProfitMargin = marginPercent(grossProfit, netRevenue);
 
-        // Expenses – ALL categories (P&L must show total, not a filtered subset)
+        // ── 5. OPERATING EXPENSES – ALL categories (P&L shows the total) ─────────
         List<Expense> expenses = expenseRepository.findExpenseReportByFilters(
                 startDate, endDate, outletId, warehouseId, null,
                 null, null, null, null);
-        double totalExpenses = expenses.stream()
+        BigDecimal totalExpenses = expenses.stream()
                 .map(Expense::getAmount)
-                .filter(a -> a != null)
-                .map(BigDecimal::doubleValue)
-                .mapToDouble(Double::doubleValue).sum();
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         int totalExpensesCount = expenses.size();
-        double averageExpense = totalExpensesCount > 0 ? totalExpenses / totalExpensesCount : 0;
+        BigDecimal averageExpense = totalExpensesCount > 0
+                ? totalExpenses.divide(BigDecimal.valueOf(totalExpensesCount), 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
 
         // ── 6. OPERATING PROFIT ──────────────────────────────────────────────────
-        double operatingProfit = grossProfit - totalExpenses;
-        double operatingProfitMargin = netRevVal > 0 ? (operatingProfit / netRevVal) * 100 : 0;
+        BigDecimal operatingProfit = grossProfit.subtract(totalExpenses);
+        double operatingProfitMargin = marginPercent(operatingProfit, netRevenue);
 
         // ── 7. NET PROFIT (trading P&L) ──────────────────────────────────────────
         // Net Profit = Operating Profit.
         // Deposits are NOT part of the trading P&L — they are financing/capital items.
-        double netProfit = operatingProfit;
-        double netProfitMargin = netRevVal > 0 ? (netProfit / netRevVal) * 100 : 0;
+        BigDecimal netProfit = operatingProfit;
+        double netProfitMargin = marginPercent(netProfit, netRevenue);
 
         // ── 8. DEPOSITS (Other Income – ALL categories, shown for info only) ────
         List<Deposit> deposits = depositRepository.findDepositReportByFilters(
                 startDate, endDate, outletId, null);
-        double totalDeposits = deposits.stream()
+        BigDecimal totalDeposits = deposits.stream()
                 .map(Deposit::getAmount)
-                .filter(a -> a != null)
-                .map(BigDecimal::doubleValue)
-                .mapToDouble(Double::doubleValue).sum();
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         int totalDepositsCount = deposits.size();
-        double averageDeposit = totalDepositsCount > 0 ? totalDeposits / totalDepositsCount : 0;
+        BigDecimal averageDeposit = totalDepositsCount > 0
+                ? totalDeposits.divide(BigDecimal.valueOf(totalDepositsCount), 2, RoundingMode.HALF_UP)
+                : BigDecimal.ZERO;
 
         // ── 9. BREAKDOWNS ────────────────────────────────────────────────────────
         List<ProfitLossExpenseCategoryDto> expenseBreakdown = buildExpenseBreakdown(expenses);
         List<ProfitLossDepositCategoryDto> depositBreakdown = buildDepositBreakdown(deposits);
 
-        // ── 10. ASSEMBLE DTO ─────────────────────────────────────────────────────
+        // ── 10. ASSEMBLE DTO (money rounded to 2dp for a clean statement) ────────
         ProfitLossReportDto dto = new ProfitLossReportDto();
         dto.setStartDate(startDate);
         dto.setEndDate(endDate);
 
         // Revenue
-        dto.setGrossRevenue(grossRevenue.doubleValue());
+        dto.setGrossRevenue(money(grossRevenue));
         dto.setTotalSalesCount(totalSalesCount);
-        dto.setAverageSaleValue(averageSaleValue);
+        dto.setAverageSaleValue(money(averageSaleValue));
 
         // Sale Returns
-        dto.setTotalSaleReturns(totalSaleReturns.doubleValue());
+        dto.setTotalSaleReturns(money(totalSaleReturns));
         dto.setTotalSaleReturnsCount((int) totalSaleReturnsCount);
 
         // Net Revenue
-        dto.setTotalRevenue(netRevVal);
+        dto.setTotalRevenue(money(netRevenue));
 
         // COGS
-        dto.setTotalCogs(cogsVal);
+        dto.setTotalCogs(money(totalCogs));
         dto.setTotalPurchasesCount(totalPurchasesCount);
-        dto.setTotalPurchaseReturns(purchaseReturnValue.doubleValue());
-        dto.setAveragePurchaseValue(averagePurchaseValue);
+        dto.setTotalPurchaseReturns(money(purchaseReturnValue));   // informational only
+        dto.setAveragePurchaseValue(money(averagePurchaseValue));
 
         // Gross Profit
-        dto.setGrossProfit(round(grossProfit));
+        dto.setGrossProfit(money(grossProfit));
         dto.setGrossProfitMargin(round(grossProfitMargin));
 
         // Expenses
-        dto.setTotalExpenses(totalExpenses);
+        dto.setTotalExpenses(money(totalExpenses));
         dto.setTotalExpensesCount(totalExpensesCount);
-        dto.setAverageExpense(averageExpense);
+        dto.setAverageExpense(money(averageExpense));
 
         // Operating Profit
-        dto.setOperatingProfit(round(operatingProfit));
+        dto.setOperatingProfit(money(operatingProfit));
         dto.setOperatingProfitMargin(round(operatingProfitMargin));
 
         // Deposits (Other Income – informational)
-        dto.setTotalDeposits(totalDeposits);
+        dto.setTotalDeposits(money(totalDeposits));
         dto.setTotalDepositsCount(totalDepositsCount);
-        dto.setAverageDeposit(averageDeposit);
+        dto.setAverageDeposit(money(averageDeposit));
 
         // Net Profit
-        dto.setNetProfit(round(netProfit));
+        dto.setNetProfit(money(netProfit));
         dto.setNetProfitMargin(round(netProfitMargin));
 
         // Breakdowns
@@ -243,8 +249,27 @@ public class ProfitLossReportService {
 
     // ─── Helpers ────────────────────────────────────────────────────────────────
 
+    /** Rounds a raw double (e.g. a margin percentage) to 2 decimal places. */
     private double round(double value) {
         return Math.round(value * 100.0) / 100.0;
+    }
+
+    /** Converts a monetary BigDecimal to a 2dp double for the DTO. */
+    private double money(BigDecimal value) {
+        return value == null
+                ? 0.0
+                : value.setScale(2, RoundingMode.HALF_UP).doubleValue();
+    }
+
+    /** Margin % = value / base × 100, guarded for a non-positive base. */
+    private double marginPercent(BigDecimal value, BigDecimal base) {
+        if (base == null || base.signum() <= 0) return 0.0;
+        return round(value.divide(base, 6, RoundingMode.HALF_UP).doubleValue() * 100);
+    }
+
+    /** Null-safe stream over a possibly-null collection. */
+    private static <T> Stream<T> safeStream(Collection<T> collection) {
+        return collection == null ? Stream.empty() : collection.stream();
     }
 
     private List<ProfitLossExpenseCategoryDto> buildExpenseBreakdown(List<Expense> expenses) {

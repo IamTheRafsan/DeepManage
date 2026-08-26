@@ -28,10 +28,10 @@ public class ProfitLossReportDto {
     // Net Revenue = grossRevenue - totalSaleReturns
     private double totalRevenue;         // Net Revenue used for margin calculations
 
-    // COGS = costPriceAtSale × qty sold, minus purchase returns cost
+    // COGS = costPriceAtSale × qty sold (cost of goods actually sold; purchase returns NOT deducted)
     private double totalCogs;
     private int totalPurchasesCount;         // informational: # purchase records in period
-    private double totalPurchaseReturns;     // value of purchase returns (reduces COGS)
+    private double totalPurchaseReturns;     // informational only: value of purchase returns (does NOT reduce COGS)
     private double averagePurchaseValue;
 
     // Gross Profit = totalRevenue - totalCogs
