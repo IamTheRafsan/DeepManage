@@ -3,14 +3,14 @@ package com.digitalrangersbd.DeepManage.Service;
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.CustomerReportDetailsDto;
 import com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto;
+import com.digitalrangersbd.DeepManage.Dto.PartyOptionDto;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.SaleRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import java.util.List;
 
 @Service
 @Transactional
@@ -28,13 +28,12 @@ public class CustomerSaleReportService {
     }
 
     // DETAILS REPORT
-    public Page<CustomerReportDetailsDto> getCustomerReportDetails(
+    public List<CustomerReportDetailsDto> getCustomerReportDetails(
             String customerId,
             Long outletId,
             Long paymentTypeId,
             LocalDate startDate,
-            LocalDate endDate,
-            Pageable pageable
+            LocalDate endDate
     ) {
 
         String userId = UserContext.getUserId();
@@ -50,19 +49,17 @@ public class CustomerSaleReportService {
                 outletId,
                 paymentTypeId,
                 startDate,
-                endDate,
-                pageable
+                endDate
         );
     }
 
     // SUMMARY REPORT
-    public Page<CustomerReportSummaryDto> getCustomerSummaryReport(
+    public List<CustomerReportSummaryDto> getCustomerSummaryReport(
             String customerId,
             Long outletId,
             Long paymentTypeId,
             LocalDate startDate,
-            LocalDate endDate,
-            Pageable pageable
+            LocalDate endDate
     ) {
 
         String userId = UserContext.getUserId();
@@ -78,8 +75,23 @@ public class CustomerSaleReportService {
                 outletId,
                 paymentTypeId,
                 startDate,
-                endDate,
-                pageable
+                endDate
         );
+    }
+
+    // PARTY PICKER — the distinct customers this report can be filtered by.
+    // Same permission gate as the report itself: if you can't view the customer
+    // report you shouldn't be able to enumerate its customers either.
+    public List<PartyOptionDto> getReportCustomers() {
+
+        String userId = UserContext.getUserId();
+
+        if (!roleAuthorization.hasViewSalePermission(userId)) {
+            throw new SecurityException(
+                    "User does not have permission to view the customer report."
+            );
+        }
+
+        return saleRepository.findDistinctSaleCustomers();
     }
 }

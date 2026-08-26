@@ -1,5 +1,6 @@
 package com.digitalrangersbd.DeepManage.Repository;
 
+import com.digitalrangersbd.DeepManage.Dto.PartyOptionDto;
 import com.digitalrangersbd.DeepManage.Dto.RecentTransactionDto;
 import com.digitalrangersbd.DeepManage.Dto.SupplierReportDto;
 import com.digitalrangersbd.DeepManage.Dto.SupplierReportSummaryDto;
@@ -142,6 +143,27 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
             @Param("startDate") LocalDate startDate,
             @Param("endDate") LocalDate endDate
     );
+
+    // Distinct suppliers to populate the Supplier Report party picker.
+    // Mirror of SaleRepository.findDistinctSaleCustomers: derived from purchases
+    // so the dropdown only offers parties actually purchased from, never
+    // customers/staff/admins. Grouping (not DISTINCT on the CONCAT) keeps
+    // same-named suppliers as separate id-keyed options.
+    @Query("""
+        SELECT new com.digitalrangersbd.DeepManage.Dto.PartyOptionDto(
+            s.user_id,
+            CONCAT(
+                COALESCE(s.firstName, ''),
+                CASE WHEN s.lastName IS NOT NULL AND s.lastName <> '' THEN CONCAT(' ', s.lastName) ELSE '' END
+            )
+        )
+        FROM Purchase p
+        JOIN p.supplier s
+        WHERE p.deleted = false
+        GROUP BY s.user_id, s.firstName, s.lastName
+        ORDER BY s.firstName, s.lastName
+    """)
+    List<PartyOptionDto> findDistinctPurchaseSuppliers();
 
     // ---- Profit & Loss Report queries ----
 

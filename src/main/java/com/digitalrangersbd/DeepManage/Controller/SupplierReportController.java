@@ -1,5 +1,6 @@
 package com.digitalrangersbd.DeepManage.Controller;
 
+import com.digitalrangersbd.DeepManage.Dto.PartyOptionDto;
 import com.digitalrangersbd.DeepManage.Dto.SupplierReportDetailsDto;
 import com.digitalrangersbd.DeepManage.Dto.SupplierReportSummaryDto;
 import com.digitalrangersbd.DeepManage.Service.SupplierReportService;
@@ -72,6 +73,28 @@ public class SupplierReportController {
                     );
 
             return ResponseEntity.ok(report);
+
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+
+        } catch (Exception e) {
+            return ResponseEntity.ok(Collections.emptyList());
+        }
+    }
+
+    // PARTY PICKER — distinct suppliers to populate the report's supplier filter.
+    // Returns only parties that appear on a purchase, so the dropdown no longer
+    // lists customers/staff/admins the way the old /user/view binding did.
+    @GetMapping("/suppliers")
+    public ResponseEntity<List<PartyOptionDto>> getReportSuppliers() {
+        try {
+            List<PartyOptionDto> suppliers =
+                    supplierReportService.getReportSuppliers();
+
+            return ResponseEntity.ok(suppliers);
 
         } catch (SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();

@@ -3,6 +3,7 @@ package com.digitalrangersbd.DeepManage.Repository;
 import com.digitalrangersbd.DeepManage.Dto.CustomerReportDetailsDto;
 import com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto;
 import com.digitalrangersbd.DeepManage.Dto.DailySalesProjection;
+import com.digitalrangersbd.DeepManage.Dto.PartyOptionDto;
 import com.digitalrangersbd.DeepManage.Dto.RecentTransactionDto;
 import com.digitalrangersbd.DeepManage.Entity.Sale;
 import com.digitalrangersbd.DeepManage.Enum.PaymentStatus;
@@ -204,7 +205,7 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
     );
 
     //Customer Report
-    @Query(value = """
+    @Query("""
     SELECT new com.digitalrangersbd.DeepManage.Dto.CustomerReportSummaryDto(
         c.user_id,
         TRIM(
@@ -229,18 +230,16 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
       AND (:endDate IS NULL OR s.saleDate <= :endDate)
     GROUP BY c.user_id, c.firstName, c.lastName
     ORDER BY COALESCE(SUM(s.totalAmount), 0.0) DESC
-    """,
-    countQuery = "SELECT count(DISTINCT c.user_id) FROM Sale s JOIN s.customer c WHERE s.deleted = false")
-    Page<CustomerReportSummaryDto> getCustomerReportSummary(
+    """)
+    List<CustomerReportSummaryDto> getCustomerReportSummary(
             @Param("customerId") String customerId,
             @Param("outletId") Long outletId,
             @Param("paymentTypeId") Long paymentTypeId,
             @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate,
-            Pageable pageable
+            @Param("endDate") LocalDate endDate
     );
 
-    @Query(value = """
+    @Query("""
     SELECT new com.digitalrangersbd.DeepManage.Dto.CustomerReportDetailsDto(
         s.id,
         s.reference,
@@ -270,16 +269,35 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
       AND (:startDate IS NULL OR s.saleDate >= :startDate)
       AND (:endDate IS NULL OR s.saleDate <= :endDate)
     ORDER BY s.saleDate DESC
-    """,
-    countQuery = "SELECT count(s.id) FROM Sale s JOIN s.customer c LEFT JOIN s.outlet o LEFT JOIN s.paymentType pt WHERE s.deleted = false")
-    Page<CustomerReportDetailsDto> getCustomerReportDetails(
+    """)
+    List<CustomerReportDetailsDto> getCustomerReportDetails(
             @Param("customerId") String customerId,
             @Param("outletId") Long outletId,
             @Param("paymentTypeId") Long paymentTypeId,
             @Param("startDate") LocalDate startDate,
-            @Param("endDate") LocalDate endDate,
-            Pageable pageable
+            @Param("endDate") LocalDate endDate
     );
+
+    // Distinct customers to populate the Customer Report party picker.
+    // Derived from sales rather than the user list so the dropdown only offers
+    // people who have actually bought something (and never suppliers/staff/admins).
+    // Grouping — not DISTINCT on the CONCAT — so two customers who happen to share
+    // a display name stay as separate options keyed by their id.
+    @Query("""
+        SELECT new com.digitalrangersbd.DeepManage.Dto.PartyOptionDto(
+            c.user_id,
+            CONCAT(
+                COALESCE(c.firstName, ''),
+                CASE WHEN c.lastName IS NOT NULL AND c.lastName <> '' THEN CONCAT(' ', c.lastName) ELSE '' END
+            )
+        )
+        FROM Sale s
+        JOIN s.customer c
+        WHERE s.deleted = false
+        GROUP BY c.user_id, c.firstName, c.lastName
+        ORDER BY c.firstName, c.lastName
+    """)
+    List<PartyOptionDto> findDistinctSaleCustomers();
 
     Page<Sale> findByDeletedTrue(Pageable pageable);
 }

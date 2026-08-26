@@ -3,6 +3,7 @@ package com.digitalrangersbd.DeepManage.Service;
 import java.math.BigDecimal;
 
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
+import com.digitalrangersbd.DeepManage.Dto.PartyOptionDto;
 import com.digitalrangersbd.DeepManage.Dto.SupplierReportDetailsDto;
 import com.digitalrangersbd.DeepManage.Dto.SupplierReportSummaryDto;
 import com.digitalrangersbd.DeepManage.Entity.Purchase;
@@ -39,6 +40,14 @@ public class SupplierReportService {
                     "User does not have permission to view supplier reports."
             );
         }
+    }
+
+    // PARTY PICKER — the distinct suppliers this report can be filtered by.
+    // Same permission gate as the report itself.
+    public List<PartyOptionDto> getReportSuppliers() {
+        checkPermission();
+
+        return purchaseRepository.findDistinctPurchaseSuppliers();
     }
 
     public List<SupplierReportSummaryDto> getSupplierSummary(
