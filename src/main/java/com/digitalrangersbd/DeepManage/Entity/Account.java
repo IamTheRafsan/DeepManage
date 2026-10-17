@@ -58,6 +58,9 @@ public class Account {
 
     private String displayName;
 
+    @Column(name = "phone_number", length = 50)
+    private String phoneNumber;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private AccountStatus status = AccountStatus.ACTIVE;

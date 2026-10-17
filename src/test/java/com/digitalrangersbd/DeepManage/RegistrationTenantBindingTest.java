@@ -2,12 +2,17 @@ package com.digitalrangersbd.DeepManage;
 
 import com.digitalrangersbd.DeepManage.Dto.AuthResponseDto;
 import com.digitalrangersbd.DeepManage.Dto.RegisterDto;
+import com.digitalrangersbd.DeepManage.Entity.Account;
 import com.digitalrangersbd.DeepManage.Entity.Role;
+import com.digitalrangersbd.DeepManage.Entity.ShopSettings;
+import com.digitalrangersbd.DeepManage.Entity.User;
 import com.digitalrangersbd.DeepManage.JWT.JwtService;
 import com.digitalrangersbd.DeepManage.JWT.TenantContext;
+import com.digitalrangersbd.DeepManage.Repository.AccountRepository;
 import com.digitalrangersbd.DeepManage.Repository.OutletRepository;
 import com.digitalrangersbd.DeepManage.Repository.PaymentTypeRepository;
 import com.digitalrangersbd.DeepManage.Repository.RoleRepository;
+import com.digitalrangersbd.DeepManage.Repository.ShopSettingsRepository;
 import com.digitalrangersbd.DeepManage.Repository.UserRepository;
 import com.digitalrangersbd.DeepManage.Repository.WarehouseRepository;
 import com.digitalrangersbd.DeepManage.Service.RegistrationService;
@@ -52,6 +57,8 @@ class RegistrationTenantBindingTest {
     @Autowired WarehouseRepository warehouseRepository;
     @Autowired OutletRepository outletRepository;
     @Autowired PaymentTypeRepository paymentTypeRepository;
+    @Autowired AccountRepository accountRepository;
+    @Autowired ShopSettingsRepository shopSettingsRepository;
     @Autowired TransactionTemplate tx;
 
     private RegisterDto dto(String email, String business) {
@@ -144,5 +151,28 @@ class RegistrationTenantBindingTest {
                             .as("each business owns exactly one role after signup")
                             .hasSize(1)));
         }
+    }
+
+    @Test
+    void registrationPersistsPhoneNumberAcrossEntities() {
+        String email = "phone-" + UUID.randomUUID() + "@test.com";
+        String phone = "+8801712345678";
+        RegisterDto dto = dto(email, "Phone Test Business");
+        dto.setPhoneNumber(phone);
+
+        AuthResponseDto response = registrationService.register(dto);
+        String tenantId = jwtService.extractTenantId(response.accessToken());
+        String accountId = jwtService.extractAccountId(response.accessToken());
+
+        Account account = accountRepository.findById(accountId).orElseThrow();
+        assertThat(account.getPhoneNumber()).isEqualTo(phone);
+
+        TenantContext.runAs(tenantId, () -> tx.executeWithoutResult(status -> {
+            User user = userRepository.findAll().stream().findFirst().orElseThrow();
+            assertThat(user.getMobile()).isEqualTo(phone);
+
+            ShopSettings settings = shopSettingsRepository.findAll().stream().findFirst().orElseThrow();
+            assertThat(settings.getContactNumber()).isEqualTo(phone);
+        }));
     }
 }

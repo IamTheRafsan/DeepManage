@@ -31,4 +31,8 @@ public class RegisterDto {
     @NotBlank
     @Size(max = 200)
     private String businessName;
+
+    @Size(max = 50)
+    private String phoneNumber;
 }
+

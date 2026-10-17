@@ -216,6 +216,9 @@ public class UserService {
         // anything, and only this one is ever checked at sign-in.
         account.setPasswordHash(passwordEncoder.encode(rawPassword));
         account.setDisplayName((user.getFirstName() + " " + user.getLastName()).trim());
+        if (user.getMobile() != null && !user.getMobile().isBlank()) {
+            account.setPhoneNumber(user.getMobile().trim());
+        }
         account.setStatus(AccountStatus.ACTIVE);
         account.setEmailVerified(false);
         account.setCreatedAt(now);

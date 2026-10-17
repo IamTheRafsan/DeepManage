@@ -145,6 +145,9 @@ public class RegistrationService {
         account.setEmail(email);
         account.setPasswordHash(passwordEncoder.encode(dto.getPassword()));
         account.setDisplayName(dto.getDisplayName().trim());
+        if (dto.getPhoneNumber() != null && !dto.getPhoneNumber().isBlank()) {
+            account.setPhoneNumber(dto.getPhoneNumber().trim());
+        }
         account.setStatus(AccountStatus.ACTIVE);
         account.setEmailVerified(false);
         account.setCreatedAt(Instant.now());
@@ -169,6 +172,9 @@ public class RegistrationService {
         user.setFirstName(dto.getDisplayName().trim());
         user.setPassword(""); // login is via Account; this field is legacy
         user.setGender(Gender.MALE); // default; owner can update in settings
+        if (dto.getPhoneNumber() != null && !dto.getPhoneNumber().isBlank()) {
+            user.setMobile(dto.getPhoneNumber().trim());
+        }
         user.setCreated_date(today);
         user.setCreated_time(now);
         userRepository.save(user);
@@ -186,18 +192,24 @@ public class RegistrationService {
         ShopSettings settings = new ShopSettings();
         settings.setShopName(dto.getBusinessName().trim());
         settings.setEmail(email);
+        if (dto.getPhoneNumber() != null && !dto.getPhoneNumber().isBlank()) {
+            settings.setContactNumber(dto.getPhoneNumber().trim());
+        }
         settings.setCreated_date(today);
         settings.setCreated_time(now);
         shopSettingsRepository.save(settings);
 
-        // email/mobile/area are NOT NULL on warehouse and outlet. The owner has
-        // given us none of them at signup, so they are seeded from the account
-        // email and left blank otherwise — editable from settings afterwards.
+        // email/mobile/area are NOT NULL on warehouse and outlet. Seeded from
+        // the account email and phone number if available — editable from settings afterwards.
+        String seedMobile = (dto.getPhoneNumber() != null && !dto.getPhoneNumber().isBlank())
+                ? dto.getPhoneNumber().trim()
+                : "";
+
         Warehouse warehouse = new Warehouse();
         warehouse.setName("Main Warehouse");
         warehouse.setStatus(ActiveStatus.ACTIVE);
         warehouse.setEmail(email);
-        warehouse.setMobile("");
+        warehouse.setMobile(seedMobile);
         warehouse.setArea("");
         warehouse.setCreated_date(today);
         warehouse.setCreated_time(now);
@@ -209,7 +221,7 @@ public class RegistrationService {
         outlet.setName("Main Outlet");
         outlet.setStatus(ActiveStatus.ACTIVE);
         outlet.setEmail(email);
-        outlet.setMobile("");
+        outlet.setMobile(seedMobile);
         outlet.setArea("");
         outlet.setWarehouse(warehouse);
         outlet.setCreated_date(today);
