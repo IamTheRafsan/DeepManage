@@ -1,5 +1,7 @@
 package com.digitalrangersbd.DeepManage.Entity;
 
+import com.digitalrangersbd.DeepManage.Enum.SubscriptionStatus;
+import com.digitalrangersbd.DeepManage.Enum.SubscriptionTier;
 import com.digitalrangersbd.DeepManage.Enum.TenantStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -58,6 +60,39 @@ public class Tenant {
     @Column(length = 40)
     private String plan;
 
+    // ── Subscription ──────────────────────────────────────────────────────────
+
+    /**
+     * Which plan this tenant is on.
+     * Defaults to BASIC (free) for all new signups.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private SubscriptionTier subscriptionTier = SubscriptionTier.BASIC;
+
+    /**
+     * Current state of the PROFESSIONAL subscription.
+     * NONE means the tenant has never requested or has no active subscription.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private SubscriptionStatus subscriptionStatus = SubscriptionStatus.NONE;
+
+    /** When the current PROFESSIONAL subscription expires. Null for BASIC tenants. */
+    @Column(name = "subscription_expires_at")
+    private Instant subscriptionExpiresAt;
+
+    /** When the last subscription request was reviewed (approved or rejected) by admin. */
+    @Column(name = "subscription_reviewed_at")
+    private Instant subscriptionReviewedAt;
+
+    /**
+     * After a REJECTED request, the tenant cannot re-submit until this timestamp.
+     * Set to {@code now + 5 days} on rejection.
+     */
+    @Column(name = "subscription_cooldown_until")
+    private Instant subscriptionCooldownUntil;
+
     @Column(updatable = false)
     private Instant createdAt;
 
@@ -66,5 +101,13 @@ public class Tenant {
     /** True when the tenant is entitled to use the API right now. */
     public boolean isUsable() {
         return status == TenantStatus.TRIAL || status == TenantStatus.ACTIVE;
+    }
+
+    /** True when this tenant currently has an active PROFESSIONAL subscription. */
+    public boolean isProfessional() {
+        return subscriptionTier == SubscriptionTier.PROFESSIONAL
+                && subscriptionStatus == SubscriptionStatus.ACTIVE
+                && subscriptionExpiresAt != null
+                && subscriptionExpiresAt.isAfter(Instant.now());
     }
 }

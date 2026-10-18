@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.digitalrangersbd.DeepManage.Enum.SubscriptionTier;
 
 /** Body of {@code POST /auth/register}. */
 @Getter
@@ -34,5 +35,13 @@ public class RegisterDto {
 
     @Size(max = 50)
     private String phoneNumber;
+
+    /**
+     * The subscription tier the business wants to start on.
+     * {@code null} is treated as {@link SubscriptionTier#BASIC} (free tier).
+     * If PROFESSIONAL is chosen during sign-up the tenant is created with that
+     * tier and status PENDING until the bKash payment is verified.
+     */
+    private SubscriptionTier subscriptionTier;
 }
 
