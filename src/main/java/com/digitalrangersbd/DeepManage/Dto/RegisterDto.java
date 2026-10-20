@@ -33,7 +33,11 @@ public class RegisterDto {
     @Size(max = 200)
     private String businessName;
 
-    @Size(max = 50)
+    @NotBlank(message = "Phone number is required")
+    @jakarta.validation.constraints.Pattern(
+            regexp = "^(\\+?88)?01[3-9]\\d{8}$",
+            message = "Please enter a valid Bangladeshi phone number (e.g. 017XXXXXXXX)"
+    )
     private String phoneNumber;
 
     /**

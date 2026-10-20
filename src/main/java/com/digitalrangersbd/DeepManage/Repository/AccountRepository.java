@@ -17,4 +17,8 @@ public interface AccountRepository extends JpaRepository<Account, String> {
     Optional<Account> findByEmailIgnoreCase(String email);
 
     boolean existsByEmailIgnoreCase(String email);
+
+    Optional<Account> findByPhoneNumber(String phoneNumber);
+
+    boolean existsByPhoneNumber(String phoneNumber);
 }

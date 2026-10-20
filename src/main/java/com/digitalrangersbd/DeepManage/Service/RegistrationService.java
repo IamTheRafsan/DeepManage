@@ -122,6 +122,22 @@ public class RegistrationService {
                     "An account with email '" + email + "' is already registered. Please sign in or use a different email.");
         }
 
+        String phone = dto.getPhoneNumber().trim().replaceAll("[^0-9+]", "");
+        if (phone.startsWith("+880")) {
+            phone = phone.substring(3);
+        } else if (phone.startsWith("880")) {
+            phone = phone.substring(2);
+        }
+
+        if (accountRepository.findByPhoneNumber(phone).isPresent() ||
+            accountRepository.findByPhoneNumber("0" + phone).isPresent() ||
+            accountRepository.findByPhoneNumber("+88" + phone).isPresent()) {
+            throw new DuplicateResourceException(
+                    "An account with phone number '" + dto.getPhoneNumber() + "' is already registered.");
+        }
+
+        dto.setPhoneNumber(phone);
+
         String tenantId = UUID.randomUUID().toString();
         return TenantContext.runAs(tenantId,
                 () -> transactionTemplate.execute(status -> provision(dto, email, tenantId)));
