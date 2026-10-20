@@ -19,4 +19,8 @@ public interface SubscriptionRequestRepository extends JpaRepository<Subscriptio
 
     /** All pending requests — used by admin approval flow. */
     List<SubscriptionRequest> findByStatusOrderByRequestedAtAsc(SubscriptionStatus status);
+
+    List<SubscriptionRequest> findAllByOrderByRequestedAtDesc();
+
+    long countByStatus(SubscriptionStatus status);
 }

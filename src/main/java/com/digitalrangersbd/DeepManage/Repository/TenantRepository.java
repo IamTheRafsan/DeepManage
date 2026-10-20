@@ -18,4 +18,8 @@ public interface TenantRepository extends JpaRepository<Tenant, String> {
     Optional<Tenant> findBySlug(String slug);
 
     boolean existsBySlug(String slug);
+
+    java.util.List<Tenant> findAllByOrderByCreatedAtDesc();
+
+    long countBySubscriptionTierAndSubscriptionStatus(com.digitalrangersbd.DeepManage.Enum.SubscriptionTier tier, com.digitalrangersbd.DeepManage.Enum.SubscriptionStatus status);
 }
