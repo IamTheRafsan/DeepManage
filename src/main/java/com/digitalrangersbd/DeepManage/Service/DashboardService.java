@@ -18,6 +18,8 @@ import java.util.List;
 import java.util.Map;
 import com.digitalrangersbd.DeepManage.Enum.PaymentStatus;
 import com.digitalrangersbd.DeepManage.Entity.Product;
+import com.digitalrangersbd.DeepManage.Entity.Tenant;
+import com.digitalrangersbd.DeepManage.JWT.TenantContext;
 import java.util.stream.Collectors;
 
 @Service
@@ -32,12 +34,18 @@ public class DashboardService {
     private final DepositRepository depositRepository;
     private final ProductRepository productRepository;
     private final ProductStockRepository productStockRepository;
+    private final CategoryRepository categoryRepository;
+    private final BrandRepository brandRepository;
+    private final TenantRepository tenantRepository;
 
     public DashboardService(SaleRepository saleRepository, SaleReturnRepository saleReturnRepository,
                             SaleBatchRepository saleBatchRepository,
                             PurchaseRepository purchaseRepository, ExpenseRepository expenseRepository,
                             DepositRepository depositRepository, ProductRepository productRepository,
-                            ProductStockRepository productStockRepository) {
+                            ProductStockRepository productStockRepository,
+                            CategoryRepository categoryRepository,
+                            BrandRepository brandRepository,
+                            TenantRepository tenantRepository) {
         this.saleRepository = saleRepository;
         this.saleReturnRepository = saleReturnRepository;
         this.saleBatchRepository = saleBatchRepository;
@@ -46,9 +54,13 @@ public class DashboardService {
         this.depositRepository = depositRepository;
         this.productRepository = productRepository;
         this.productStockRepository = productStockRepository;
+        this.categoryRepository = categoryRepository;
+        this.brandRepository = brandRepository;
+        this.tenantRepository = tenantRepository;
     }
 
 
+    @Transactional
     public DashboardSummaryDto getDashboardSummary() {
         LocalDate today = LocalDate.now();
         LocalDate monthStart = today.withDayOfMonth(1);
@@ -63,6 +75,34 @@ public class DashboardService {
         Double todayDeposits = depositRepository.getTotalDepositAmountByDateRange(today, today);
 
         long totalProducts = productRepository.countByDeletedFalse();
+        long totalCategories = categoryRepository.countByDeletedFalse();
+        long totalBrands = brandRepository.countByDeletedFalse();
+        long totalPurchases = purchaseRepository.countByDeletedFalse();
+        long totalSales = saleRepository.countByDeletedFalse();
+
+        String tenantId = TenantContext.getTenantId();
+        Integer setup = 0;
+        Tenant tenant = null;
+        if (!TenantContext.UNSCOPED.equals(tenantId)) {
+            tenant = tenantRepository.findById(tenantId).orElse(null);
+            if (tenant != null) {
+                setup = tenant.getSetup() != null ? tenant.getSetup() : 0;
+            }
+        }
+
+        boolean isCatDone = totalCategories > 0 || totalProducts > 0;
+        boolean isBrDone = totalBrands > 0 || totalProducts > 0;
+        boolean isProdDone = totalProducts > 0;
+        boolean isPurchDone = totalPurchases > 0;
+        boolean isSlDone = totalSales > 0;
+
+        if (isCatDone && isBrDone && isProdDone && isPurchDone && isSlDone) {
+            if (tenant != null && (tenant.getSetup() == null || tenant.getSetup() != 1)) {
+                tenant.setSetup(1);
+                tenantRepository.save(tenant);
+                setup = 1;
+            }
+        }
 
         List<Product> lowStock = productRepository.findLowStockProducts();
         List<Product> outOfStock = productRepository.findByDeletedFalseAndStock(0f);
@@ -115,6 +155,9 @@ public class DashboardService {
                 .todayExpenses(todayExpenses != null ? todayExpenses : 0.0)
                 .todayDeposits(todayDeposits != null ? todayDeposits : 0.0)
                 .totalProducts(totalProducts)
+                .totalCategories(totalCategories)
+                .totalBrands(totalBrands)
+                .setup(setup)
                 .lowStockCount(lowStock.size())
                 .outOfStockCount(outOfStock.size())
                 .totalSalesDue(salesDue != null ? salesDue.doubleValue() : 0.0)

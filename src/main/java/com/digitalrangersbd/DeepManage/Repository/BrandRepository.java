@@ -17,6 +17,7 @@ public interface BrandRepository extends JpaRepository<Brand, Long> {
 
     List<Brand> findByDeletedFalseOrderByIdDesc();
 
+    long countByDeletedFalse();
 
     Page<Brand> findByDeletedTrue(Pageable pageable);
 

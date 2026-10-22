@@ -30,6 +30,14 @@ public class Role extends BaseEntity {
     @Column(nullable = false)
     private String name;
 
+    /**
+     * True for roles that are auto-provisioned during business registration
+     * (Owner, Customer, Supplier). These roles cannot be renamed or deleted
+     * through the normal role-management API.
+     */
+    @Column(nullable = false)
+    private boolean systemRole = false;
+
     
 
     

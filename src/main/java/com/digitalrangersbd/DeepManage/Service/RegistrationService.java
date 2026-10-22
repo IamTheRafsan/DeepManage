@@ -157,6 +157,7 @@ public class RegistrationService {
         tenant.setSubscriptionTier(SubscriptionTier.PROFESSIONAL);
         tenant.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
         tenant.setSubscriptionExpiresAt(Instant.now().plus(30, ChronoUnit.DAYS));
+        tenant.setSetup(0);
         tenant.setCreatedAt(Instant.now());
         tenant.setUpdatedAt(Instant.now());
         tenantRepository.save(tenant);
@@ -185,10 +186,30 @@ public class RegistrationService {
 
         Role ownerRole = new Role();
         ownerRole.setName("Owner");
+        ownerRole.setSystemRole(true);
         ownerRole.setPermission(EnumSet.allOf(Permission.class));
         ownerRole.setCreated_date(today);
         ownerRole.setCreated_time(now);
         roleRepository.save(ownerRole);
+
+        // Customer and Supplier are system roles with no app permissions —
+        // they exist solely to tag users as external parties so the purchase
+        // and sale screens can filter their dropdowns correctly.
+        Role customerRole = new Role();
+        customerRole.setName("Customer");
+        customerRole.setSystemRole(true);
+        customerRole.setPermission(EnumSet.noneOf(Permission.class));
+        customerRole.setCreated_date(today);
+        customerRole.setCreated_time(now);
+        roleRepository.save(customerRole);
+
+        Role supplierRole = new Role();
+        supplierRole.setName("Supplier");
+        supplierRole.setSystemRole(true);
+        supplierRole.setPermission(EnumSet.noneOf(Permission.class));
+        supplierRole.setCreated_date(today);
+        supplierRole.setCreated_time(now);
+        roleRepository.save(supplierRole);
 
         User user = new User();
         user.setFirstName(dto.getDisplayName().trim());

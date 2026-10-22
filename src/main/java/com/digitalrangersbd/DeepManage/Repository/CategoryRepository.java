@@ -19,6 +19,7 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     List<Category> findByDeletedFalseOrderByIdDesc();
 
+    long countByDeletedFalse();
 
     Page<Category> findByDeletedTrue(Pageable pageable);
 

@@ -99,6 +99,10 @@ public class RoleService {
 
         return roleRepository.findById(id)
                 .map(existingRole -> {
+                    if (existingRole.isSystemRole()) {
+                        throw new BusinessValidationException(
+                                "'" + existingRole.getName() + "' is a system role and cannot be modified.");
+                    }
                     if (dto.getName() != null) existingRole.setName(dto.getName());
                     if (dto.getPermission() != null) {
                         existingRole.getPermission().clear();
@@ -124,6 +128,15 @@ public class RoleService {
         if (!roleAuthorization.hasDeleteRolePermission(userId)) {
             throw new SecurityException("No permission to delete role.");
         }
+
+        // System roles (Owner, Customer, Supplier) are provisioned during
+        // registration and must always exist. Refuse deletion outright.
+        roleRepository.findById(id).ifPresent(role -> {
+            if (role.isSystemRole()) {
+                throw new BusinessValidationException(
+                        "'" + role.getName() + "' is a system role and cannot be deleted.");
+            }
+        });
 
         // Deleting is a soft delete: the row survives, and so does every
         // membership_role link pointing at it. Authorisation resolves

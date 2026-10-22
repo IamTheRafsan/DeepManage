@@ -114,6 +114,9 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
             @Param("outletId") Long outletId
     );
 
+    // Count total sales
+    long countByDeletedFalse();
+
     // Count sales by outlet
     long countByDeletedFalseAndOutletId(Long outletId);
 

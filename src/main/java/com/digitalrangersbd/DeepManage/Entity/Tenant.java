@@ -93,6 +93,9 @@ public class Tenant {
     @Column(name = "subscription_cooldown_until")
     private Instant subscriptionCooldownUntil;
 
+    @Column(name = "setup")
+    private Integer setup = 0;
+
     @Column(updatable = false)
     private Instant createdAt;
 

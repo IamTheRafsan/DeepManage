@@ -24,6 +24,7 @@ public class UserDataResponseDto {
     private String city;
     private String address;
     private List<String> roles;
+    private String userType;
     private boolean deleted;
     private LocalDate created_date;
     private LocalTime created_time;

@@ -22,6 +22,7 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
     boolean existsByReference(String reference);
 
     List<Purchase> findByDeletedFalse();
+    long countByDeletedFalse();
     Page<Purchase> findByDeletedFalse(Pageable pageable);
 
     // By date range

@@ -11,6 +11,7 @@ import com.digitalrangersbd.DeepManage.Entity.User;
 import com.digitalrangersbd.DeepManage.Entity.Warehouse;
 import com.digitalrangersbd.DeepManage.Enum.AccountStatus;
 import com.digitalrangersbd.DeepManage.Enum.MembershipStatus;
+import com.digitalrangersbd.DeepManage.Enum.UserType;
 import com.digitalrangersbd.DeepManage.Exception.BusinessValidationException;
 import com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException;
 import com.digitalrangersbd.DeepManage.Exception.ResourceNotFoundException;
@@ -92,6 +93,7 @@ public class UserService {
                         .stream()
                         .map(Role::getName)
                         .toList(),
+                user.getUserType() != null ? user.getUserType().name() : null,
                 user.isDeleted(),
                 user.getCreated_date(),
                 user.getCreated_time(),
@@ -140,6 +142,18 @@ public class UserService {
                 roleSet.add(role);
             }
             user.setRole(roleSet);
+
+            // Infer userType from the assigned roles so the purchase/sale
+            // screens can filter their dropdowns by userType.
+            boolean hasCustomer = roleSet.stream().anyMatch(r -> "Customer".equalsIgnoreCase(r.getName()));
+            boolean hasSupplier = roleSet.stream().anyMatch(r -> "Supplier".equalsIgnoreCase(r.getName()));
+            if (hasCustomer) {
+                user.setUserType(UserType.CUSTOMER);
+            } else if (hasSupplier) {
+                user.setUserType(UserType.SUPPLIER);
+            } else {
+                user.setUserType(UserType.STAFF);
+            }
 
             //Getting the warehouse for user
             if (dto.getWarehouse() != null) {
@@ -325,6 +339,17 @@ public class UserService {
                         // saved, showed the new role in the user list, and left
                         // the person with exactly the access they had before.
                         syncMembershipRoles(id, roleSet);
+
+                        // Re-infer userType so purchase/sale dropdowns stay correct.
+                        boolean isCustomer = roleSet.stream().anyMatch(r -> "Customer".equalsIgnoreCase(r.getName()));
+                        boolean isSupplier = roleSet.stream().anyMatch(r -> "Supplier".equalsIgnoreCase(r.getName()));
+                        if (isCustomer) {
+                            user.setUserType(UserType.CUSTOMER);
+                        } else if (isSupplier) {
+                            user.setUserType(UserType.SUPPLIER);
+                        } else {
+                            user.setUserType(UserType.STAFF);
+                        }
                     }
 
                     //Update the warehosue

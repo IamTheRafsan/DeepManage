@@ -18,6 +18,10 @@ public class DashboardSummaryDto {
     private double todayExpenses;
     private double todayDeposits;
     private long totalProducts;
+    private long totalCategories;
+    private long totalBrands;
+    @Builder.Default
+    private Integer setup = 0;
     private long lowStockCount;
     private long outOfStockCount;
     private double totalSalesDue;
