@@ -109,16 +109,25 @@ public class WeightLessService {
             Long warehouseId = wl.getPurchase().getWarehouse().getId();
             for (WeightLessItem item : wl.getWeightLessItem()) {
                 if (item.getQuantity() != null && item.getQuantity() > 0) {
-                    com.digitalrangersbd.DeepManage.Util.StockMovementHelper.recordStockOut(
-                        stockManagementService,
-                        item.getPurchaseItem().getProduct().getId(),
-                        warehouseId,
-                        null,
-                        com.digitalrangersbd.DeepManage.Util.StockMovementHelper.toBigDecimal(item.getQuantity()),
-                        com.digitalrangersbd.DeepManage.Enum.StockTransactionType.WEIGHT_LESS,
-                        wl.getPurchase().getReference(),
-                        wl.getReason() != null ? wl.getReason() : "Supplier Delivery Weight Loss / Shortage",
-                        suffix + "-" + wl.getId() + "-" + item.getPurchaseItem().getId()
+                    // Use builder directly so we can set allowNegative=true.
+                    // Weight loss represents stock that was never actually received from the
+                    // supplier, so it is legitimate for it to bring recorded stock below zero
+                    // in edge cases (e.g. weight loss discovered after partial sales).
+                    stockManagementService.recordStockMovement(
+                        com.digitalrangersbd.DeepManage.Dto.StockMovementRequest.builder()
+                            .productId(item.getPurchaseItem().getProduct().getId())
+                            .warehouseId(warehouseId)
+                            .outletId(null)
+                            .quantityIn(java.math.BigDecimal.ZERO)
+                            .quantityOut(com.digitalrangersbd.DeepManage.Util.StockMovementHelper.toBigDecimal(item.getQuantity()))
+                            .transactionType(com.digitalrangersbd.DeepManage.Enum.StockTransactionType.WEIGHT_LESS)
+                            .sourceReference(wl.getPurchase().getReference())
+                            .reason(wl.getReason() != null ? wl.getReason() : "Supplier Delivery Weight Loss / Shortage")
+                            .allowNegative(true)
+                            .idempotencyKey("WEIGHT_LESS-OUT-" + wl.getPurchase().getReference()
+                                + "-" + item.getPurchaseItem().getProduct().getId()
+                                + "-" + suffix + "-" + wl.getId() + "-" + item.getPurchaseItem().getId())
+                            .build()
                     );
                 }
             }

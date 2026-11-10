@@ -54,7 +54,7 @@ public class SaleReturnService {
             throw new SecurityException("User does not have permission to create sale return.");
         }
 
-        if (saleReturnRepository.existsByReference(dto.getReference())) {
+        if (dto.getReference() != null && saleReturnRepository.existsByReference(dto.getReference())) {
             throw new RuntimeException("Sale return reference already exists.");
         }
 
@@ -169,7 +169,7 @@ public class SaleReturnService {
             throw new RuntimeException("Cannot update a deleted sale return.");
         }
 
-        if (saleReturnRepository.existsByReferenceAndIdNot(
+        if (dto.getReference() != null && saleReturnRepository.existsByReferenceAndIdNot(
                 dto.getReference(),
                 id
         )) {
@@ -181,6 +181,10 @@ public class SaleReturnService {
 
         // Reverse old stock entries before updating
         reverseSaleReturnStockMovements(saleReturn, "UPDATE-REVERSE");
+
+        if (dto.getReference() != null && !dto.getReference().trim().isEmpty()) {
+            saleReturn.setReference(dto.getReference().trim());
+        }
 
         if (dto.getReturnDate() != null) {
             saleReturn.setReturnDate(dto.getReturnDate());

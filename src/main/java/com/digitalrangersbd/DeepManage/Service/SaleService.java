@@ -21,9 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
-import java.time.LocalTime;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -266,7 +264,7 @@ public class SaleService {
         ));
 
         Sale savedSale = saleRepository.save(sale);
-        recordSaleStockMovements(savedSale, "UPDATE");
+        recordSaleStockMovements(savedSale, "UPDATE-" + System.currentTimeMillis());
 
         Map<String, Object> newState = new HashMap<>();
         newState.put("reference", savedSale.getReference());

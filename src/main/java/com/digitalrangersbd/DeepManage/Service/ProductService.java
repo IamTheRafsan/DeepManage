@@ -23,7 +23,6 @@ import java.nio.file.Paths;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -289,8 +288,10 @@ public class ProductService {
                             product.setPrice(dto.getPrice());
                         }
 
-                        // costPrice is required
-                        product.setCostPrice(dto.getCostPrice());
+                        // costPrice — only update if provided
+                        if (dto.getCostPrice() != null) {
+                            product.setCostPrice(dto.getCostPrice());
+                        }
 
                         // Update new stock fields
                         if(dto.getOpeningStock() != null) {
@@ -367,14 +368,21 @@ public class ProductService {
                 .orElseThrow(() -> new RuntimeException("Product not found with id " + id));
         
         try {
+            // Sanitize filename to prevent path traversal
+            String originalFilename = file.getOriginalFilename();
+            if (originalFilename == null || originalFilename.isBlank()) {
+                throw new RuntimeException("Invalid file name");
+            }
+            String safeFilename = Paths.get(originalFilename).getFileName().toString();
+
             // Very simple stub for saving locally
             Path uploadDir = Paths.get("uploads/products");
             if (!Files.exists(uploadDir)) {
                 Files.createDirectories(uploadDir);
             }
-            Path filePath = uploadDir.resolve(file.getOriginalFilename());
+            Path filePath = uploadDir.resolve(safeFilename);
             Files.copy(file.getInputStream(), filePath, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-            product.setImageUrl("/uploads/products/" + file.getOriginalFilename());
+            product.setImageUrl("/uploads/products/" + safeFilename);
             return productRepository.save(product);
         } catch (Exception e) {
             throw new RuntimeException("Could not upload image", e);

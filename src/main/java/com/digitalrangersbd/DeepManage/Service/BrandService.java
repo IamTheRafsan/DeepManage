@@ -147,4 +147,24 @@ public class BrandService {
                 })
                 .orElseThrow(() -> new RuntimeException("Brand not found with id " + id));
     }
+
+    //Restore Brand
+    public Brand restoreBrand(Long id){
+        String userId = UserContext.getUserId();
+        if(!roleAuthorization.hasUpdateBrandPermission(userId)){
+            throw new SecurityException("User does not have permission to restore brand");
+        }
+        return brandRepository.findById(id)
+                .map(brand -> {
+                    brand.setDeleted(false);
+                    brand.setDeletedById(null);
+                    brand.setDeletedDate(null);
+                    brand.setDeletedTime(null);
+                    brand.setUpdated_by_id(userId);
+                    brand.setUpdated_date(LocalDate.now());
+                    brand.setUpdated_time(LocalTime.now());
+                    return brandRepository.save(brand);
+                })
+                .orElseThrow(() -> new RuntimeException("Brand not found with id " + id));
+    }
 }

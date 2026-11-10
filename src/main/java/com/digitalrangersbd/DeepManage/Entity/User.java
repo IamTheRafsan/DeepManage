@@ -8,10 +8,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.EmbeddableInstantiator;
 import org.hibernate.annotations.GenericGenerator;
-
-import javax.lang.model.element.NestingKind;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -69,7 +66,7 @@ public class User extends BaseEntity {
     )
     private Set<Role> role = new HashSet<>();
 
-    @ManyToMany(fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "user_warehouse",
             joinColumns = @JoinColumn(name = "user_id"),
@@ -81,7 +78,7 @@ public class User extends BaseEntity {
     @JoinTable(
             name = "user_outlet",
             joinColumns = @JoinColumn(name = "user_id"),
-            inverseJoinColumns = @JoinColumn(name = "user_outlet")
+            inverseJoinColumns = @JoinColumn(name = "outlet_id")
     )
     private Set<Outlet> outlet = new HashSet<>();
 

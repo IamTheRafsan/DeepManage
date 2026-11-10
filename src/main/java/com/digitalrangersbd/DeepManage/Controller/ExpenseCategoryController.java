@@ -1,10 +1,7 @@
 package com.digitalrangersbd.DeepManage.Controller;
 
-import com.digitalrangersbd.DeepManage.Dto.BrandDto;
-import com.digitalrangersbd.DeepManage.Dto.BrandUpdateDto;
 import com.digitalrangersbd.DeepManage.Dto.ExpenseCategoryDto;
 import com.digitalrangersbd.DeepManage.Dto.ExpenseCategoryUpdateDto;
-import com.digitalrangersbd.DeepManage.Entity.Brand;
 import com.digitalrangersbd.DeepManage.Entity.ExpenseCategory;
 import com.digitalrangersbd.DeepManage.Service.ExpenseCategoryService;
 import jakarta.validation.Valid;
@@ -18,7 +15,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/expense-category")
 public class ExpenseCategoryController {
-    public final ExpenseCategoryService expenseCategoryService;
+    private final ExpenseCategoryService expenseCategoryService;
 
     public ExpenseCategoryController(ExpenseCategoryService expenseCategoryService) {
         this.expenseCategoryService = expenseCategoryService;
@@ -75,7 +72,7 @@ public class ExpenseCategoryController {
 
         try{
             ExpenseCategory expenseCategory = expenseCategoryService.updateExpenseCategory(id, dto);
-            return ResponseEntity.status(HttpStatus.CREATED).body(expenseCategory);
+            return ResponseEntity.ok(expenseCategory);
         } catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         } catch (com.digitalrangersbd.DeepManage.Exception.BusinessValidationException | com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException e){

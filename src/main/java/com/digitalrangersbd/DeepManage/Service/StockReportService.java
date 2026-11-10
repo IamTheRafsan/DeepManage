@@ -29,6 +29,7 @@ public class StockReportService {
     private final PurchaseBatchRepository purchaseBatchRepository;
     private final SaleBatchRepository saleBatchRepository;
     private final SaleReturnBatchRepository saleReturnBatchRepository;
+    private final PurchaseReturnBatchRepository purchaseReturnBatchRepository;
     private final StockAdjustmentBatchRepository stockAdjustmentBatchRepository;
     private final StockTransferBatchRepository stockTransferBatchRepository;
     private final WeightLessBatchRepository weightLessBatchRepository;
@@ -47,7 +48,7 @@ public class StockReportService {
     @Transactional(readOnly = true)
     public Page<ProductStockDto> getStockReport(Long warehouseId, Long outletId, Long categoryId,
                                                 String status, Pageable pageable) {
-        //checkPermission();
+        checkPermission();
 
         boolean statusFilterActive = status != null && !status.isEmpty();
 
@@ -109,8 +110,9 @@ public class StockReportService {
 
         Map<Long, BigDecimal> purchasedMap = getPurchasedQuantityMap(warehouseId, productIds);
         Map<Long, BigDecimal> soldMap = getSoldQuantityMap(outletId, productIds);
-        Map<Long, BigDecimal> returnedMap = getReturnedQuantityMap(outletId, productIds);
-        Map<Long, BigDecimal> transferredInMap = getTransferredInQuantityMap(outletId, productIds);
+        Map<Long, BigDecimal> saleReturnedMap = getReturnedQuantityMap(outletId, productIds);
+        Map<Long, BigDecimal> purchaseReturnedMap = getPurchaseReturnedQuantityMap(warehouseId, productIds);
+        Map<Long, BigDecimal> transferredInMap = getTransferredInQuantityMap(warehouseId, productIds);
         Map<Long, BigDecimal> transferredOutMap = getTransferredOutQuantityMap(warehouseId, productIds);
         Map<Long, ProductAdjustmentData> adjustmentMap = getAdjustmentMap(warehouseId, outletId, productIds);
         Map<Long, BigDecimal> weightLessMap = getWeightLessQuantityMap(warehouseId, productIds);
@@ -118,7 +120,7 @@ public class StockReportService {
 
         List<ProductStockDto> dtos = new ArrayList<>();
         for (Product product : products) {
-            dtos.add(buildProductStockDto(product, purchasedMap, soldMap, returnedMap,
+            dtos.add(buildProductStockDto(product, purchasedMap, soldMap, saleReturnedMap, purchaseReturnedMap,
                     transferredInMap, transferredOutMap, adjustmentMap, weightLessMap, weightWastageMap));
         }
         return dtos;
@@ -137,7 +139,8 @@ public class StockReportService {
     private ProductStockDto buildProductStockDto(Product product,
                                                  Map<Long, BigDecimal> purchasedMap,
                                                  Map<Long, BigDecimal> soldMap,
-                                                 Map<Long, BigDecimal> returnedMap,
+                                                 Map<Long, BigDecimal> saleReturnedMap,
+                                                 Map<Long, BigDecimal> purchaseReturnedMap,
                                                  Map<Long, BigDecimal> transferredInMap,
                                                  Map<Long, BigDecimal> transferredOutMap,
                                                  Map<Long, ProductAdjustmentData> adjustmentMap,
@@ -146,7 +149,10 @@ public class StockReportService {
 
         BigDecimal purchased = purchasedMap.getOrDefault(product.getId(), BigDecimal.ZERO);
         BigDecimal sold = soldMap.getOrDefault(product.getId(), BigDecimal.ZERO);
-        BigDecimal returned = returnedMap.getOrDefault(product.getId(), BigDecimal.ZERO);
+        // saleReturned = items returned by customers → stock IN
+        BigDecimal saleReturned = saleReturnedMap.getOrDefault(product.getId(), BigDecimal.ZERO);
+        // purchaseReturned = items returned to supplier → stock OUT
+        BigDecimal purchaseReturned = purchaseReturnedMap.getOrDefault(product.getId(), BigDecimal.ZERO);
         BigDecimal transferredIn = transferredInMap.getOrDefault(product.getId(), BigDecimal.ZERO);
         BigDecimal transferredOut = transferredOutMap.getOrDefault(product.getId(), BigDecimal.ZERO);
         BigDecimal weightLess = weightLessMap.getOrDefault(product.getId(), BigDecimal.ZERO);
@@ -159,12 +165,14 @@ public class StockReportService {
         BigDecimal minimumStockLevel = product.getMinimumStockLevel() != null ? product.getMinimumStockLevel() : new BigDecimal("10");
 
         // Calculate current stock
+        // saleReturned (customer → us) is stock IN; purchaseReturned (us → supplier) is stock OUT
         BigDecimal currentStock = openingStock
                 .add(purchased)
-                .add(returned)
+                .add(saleReturned)
                 .add(transferredIn)
                 .add(adjustment.positive)
                 .subtract(sold)
+                .subtract(purchaseReturned)
                 .subtract(transferredOut)
                 .subtract(weightLess)
                 .subtract(weightWastage)
@@ -203,7 +211,8 @@ public class StockReportService {
                 .stockCostValue(stockCostValue)
                 .totalPurchased(purchased)
                 .totalSold(sold)
-                .totalReturned(returned)
+                .totalReturned(saleReturned)
+                .totalPurchaseReturned(purchaseReturned)
                 .stockTransferredIn(transferredIn)
                 .stockTransferredOut(transferredOut)
                 .positiveAdjustment(adjustment.positive)
@@ -247,9 +256,20 @@ public class StockReportService {
                 ));
     }
 
-    private Map<Long, BigDecimal> getTransferredInQuantityMap(Long outletId, List<Long> productIds) {
+    private Map<Long, BigDecimal> getPurchaseReturnedQuantityMap(Long warehouseId, List<Long> productIds) {
+        List<ProductQuantityProjection> results = purchaseReturnBatchRepository
+                .getPurchaseReturnedQuantityGroupedByProductIds(warehouseId, productIds);
+        return results.stream()
+                .collect(Collectors.toMap(
+                        ProductQuantityProjection::getProductId,
+                        p -> p.getQuantity() != null ? p.getQuantity() : BigDecimal.ZERO,
+                        (v1, v2) -> v1.add(v2)
+                ));
+    }
+
+    private Map<Long, BigDecimal> getTransferredInQuantityMap(Long warehouseId, List<Long> productIds) {
         List<ProductQuantityProjection> results = stockTransferBatchRepository
-                .getTransferredInQuantityGroupedByProductIds(outletId, productIds);
+                .getTransferredInQuantityGroupedByProductIds(warehouseId, productIds);
         return results.stream()
                 .collect(Collectors.toMap(
                         ProductQuantityProjection::getProductId,

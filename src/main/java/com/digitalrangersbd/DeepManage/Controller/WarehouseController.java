@@ -83,7 +83,7 @@ public class WarehouseController {
     public ResponseEntity<Warehouse> updateWarehouse(@PathVariable Long id, @Valid @RequestBody WarehouseUpdateDto dto){
         try{
             Warehouse updatedWarehouse = warehouseService.updateWarehouse(id, dto);
-            return ResponseEntity.status(HttpStatus.CREATED).body(updatedWarehouse);
+            return ResponseEntity.ok(updatedWarehouse);
         }
         catch(SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();

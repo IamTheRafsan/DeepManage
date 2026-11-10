@@ -43,6 +43,7 @@ public class PurchaseService {
     private final PaymentTypeRepository paymentTypeRepository;
     private final StockManagementService stockManagementService;
     private final AuditLogService auditLogService;
+    private final ProductStockRepository productStockRepository;
 
     public PurchaseService(ProductRepository productRepository,
                            PurchaseRepository purchaseRepository,
@@ -51,7 +52,8 @@ public class PurchaseService {
                            UserRepository userRepository,
                            PaymentTypeRepository paymentTypeRepository,
                            StockManagementService stockManagementService,
-                           AuditLogService auditLogService) {
+                           AuditLogService auditLogService,
+                           ProductStockRepository productStockRepository) {
         this.purchaseRepository = purchaseRepository;
         this.roleAuthorization = roleAuthorization;
         this.productRepository = productRepository;
@@ -60,6 +62,7 @@ public class PurchaseService {
         this.paymentTypeRepository = paymentTypeRepository;
         this.stockManagementService = stockManagementService;
         this.auditLogService = auditLogService;
+        this.productStockRepository = productStockRepository;
     }
 
     public Purchase createPurchase(PurchaseDto dto) {
@@ -165,8 +168,11 @@ public class PurchaseService {
             return;
         }
 
-        Float currentStockFloat = product.getStock();
-        double currentStock = (currentStockFloat != null && currentStockFloat > 0) ? currentStockFloat : 0.0;
+        Float currentStockFloat = productStockRepository.findAllByProductId(product.getId())
+                .stream()
+                .map(ps -> ps.getCurrentStock() != null ? ps.getCurrentStock().floatValue() : 0f)
+                .reduce(0f, Float::sum);
+        double currentStock = (currentStockFloat > 0) ? currentStockFloat : 0.0;
         BigDecimal currentCost = product.getCostPrice();
 
         if (currentStock <= 0 || currentCost == null || currentCost.compareTo(BigDecimal.ZERO) <= 0) {

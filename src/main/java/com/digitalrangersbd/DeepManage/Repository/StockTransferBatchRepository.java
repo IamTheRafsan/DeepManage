@@ -28,12 +28,14 @@ public interface StockTransferBatchRepository extends JpaRepository<StockTransfe
         FROM StockTransferItem sti
         JOIN sti.stockTransfer st
         WHERE st.deleted = false
-        AND (:outletId IS NULL OR st.toOutlet.id = :outletId)
+        AND (:warehouseId IS NULL
+             OR st.toWarehouse.id = :warehouseId
+             OR (st.toWarehouse IS NULL AND st.toOutlet IS NOT NULL AND CAST(st.toOutlet.id AS long) = :warehouseId))
         AND sti.product.id IN :productIds
         GROUP BY sti.product.id
         """)
     List<ProductQuantityProjection> getTransferredInQuantityGroupedByProductIds(
-            @Param("outletId") Long outletId,
+            @Param("warehouseId") Long warehouseId,
             @Param("productIds") List<Long> productIds
     );
 }

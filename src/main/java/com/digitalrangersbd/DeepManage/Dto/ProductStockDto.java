@@ -28,7 +28,8 @@ public class ProductStockDto {
     // Stock movements
     private BigDecimal totalPurchased;
     private BigDecimal totalSold;
-    private BigDecimal totalReturned;
+    private BigDecimal totalReturned;         // sale returns (customers returning items → stock IN)
+    private BigDecimal totalPurchaseReturned; // purchase returns (items returned to supplier → stock OUT)
     private BigDecimal stockTransferredIn;
     private BigDecimal stockTransferredOut;
     private BigDecimal positiveAdjustment;

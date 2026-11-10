@@ -1,10 +1,8 @@
 package com.digitalrangersbd.DeepManage.Controller;
 
-import com.digitalrangersbd.DeepManage.Dto.ExpenseCategoryUpdateDto;
 import com.digitalrangersbd.DeepManage.Dto.ExpenseDto;
 import com.digitalrangersbd.DeepManage.Dto.ExpenseUpdateDto;
 import com.digitalrangersbd.DeepManage.Entity.Expense;
-import com.digitalrangersbd.DeepManage.Entity.ExpenseCategory;
 import com.digitalrangersbd.DeepManage.Service.ExpenseService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -72,7 +70,7 @@ public class ExpenseController {
 
         try{
             Expense updatedExpense = expenseService.updateExpense(id, dto);
-            return ResponseEntity.status(HttpStatus.CREATED).body(updatedExpense);
+            return ResponseEntity.ok(updatedExpense);
         } catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         } catch (Exception e){
@@ -94,6 +92,10 @@ public class ExpenseController {
             }
         }catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }catch (RuntimeException e){
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }catch (Exception e){
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 

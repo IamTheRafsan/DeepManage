@@ -12,8 +12,8 @@ public interface StockAdjustmentBatchRepository extends JpaRepository<StockAdjus
 
     @Query("""
         SELECT sai.product.id as productId,
-               SUM(CASE WHEN sa.adjustmentType = 'IN' THEN sai.adjustQuantity ELSE 0 END) as positiveAdjustment,
-               SUM(CASE WHEN sa.adjustmentType = 'OUT' THEN sai.adjustQuantity ELSE 0 END) as negativeAdjustment
+               SUM(CASE WHEN sa.adjustmentType = 'INCREASE' THEN sai.adjustQuantity ELSE 0 END) as positiveAdjustment,
+               SUM(CASE WHEN sa.adjustmentType = 'DECREASE' THEN sai.adjustQuantity ELSE 0 END) as negativeAdjustment
         FROM StockAdjustItem sai
         JOIN sai.stockAdjustment sa
         WHERE sa.deleted = false

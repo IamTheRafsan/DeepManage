@@ -147,4 +147,24 @@ public class CategoryService {
                 })
                 .orElseThrow(() -> new RuntimeException("Category not found with id " + id));
     }
+
+    //Restore Category
+    public Category restoreCategory(Long id){
+        String userId = UserContext.getUserId();
+        if(!roleAuthorization.hasUpdateCategoryPermission(userId)){
+            throw new SecurityException("User does not have permission to restore category");
+        }
+        return categoryRepository.findById(id)
+                .map(category -> {
+                    category.setDeleted(false);
+                    category.setDeletedById(null);
+                    category.setDeletedDate(null);
+                    category.setDeletedTime(null);
+                    category.setUpdated_by_id(userId);
+                    category.setUpdated_date(LocalDate.now());
+                    category.setUpdated_time(LocalTime.now());
+                    return categoryRepository.save(category);
+                })
+                .orElseThrow(() -> new RuntimeException("Category not found with id " + id));
+    }
 }

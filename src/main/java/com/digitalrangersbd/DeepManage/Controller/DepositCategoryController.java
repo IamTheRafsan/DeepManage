@@ -15,7 +15,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/deposit-category")
 public class DepositCategoryController {
-    public final DepositCategoryService dipositCategoryService;
+    private final DepositCategoryService dipositCategoryService;
 
     public DepositCategoryController(DepositCategoryService dipositCategoryService) {
         this.dipositCategoryService = dipositCategoryService;
@@ -72,7 +72,7 @@ public class DepositCategoryController {
 
         try{
             DepositCategory dipositCategory = dipositCategoryService.updateDepositCategory(id, dto);
-            return ResponseEntity.status(HttpStatus.CREATED).body(dipositCategory);
+            return ResponseEntity.ok(dipositCategory);
         } catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         } catch (com.digitalrangersbd.DeepManage.Exception.BusinessValidationException | com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException e){

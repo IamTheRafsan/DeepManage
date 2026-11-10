@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.UUID;
 
 @Service
 @Transactional
@@ -43,8 +44,13 @@ public class PurchaseReturnService {
             throw new SecurityException("User does not have permission to create purchase return.");
         }
 
-        if (dto.getReference() != null && purchaseReturnRepository.existsByReference(dto.getReference())) {
-            throw new IllegalArgumentException("Purchase return reference already exists.");
+        // Auto-generate reference if not provided (entity has NOT NULL constraint)
+        String reference = (dto.getReference() != null && !dto.getReference().trim().isEmpty())
+                ? dto.getReference().trim()
+                : "PR-" + LocalDate.now() + "-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+
+        if (purchaseReturnRepository.existsByReference(reference)) {
+            throw new BusinessValidationException("Purchase return reference '" + reference + "' already exists. Please use a unique reference.");
         }
 
         Purchase purchase = purchaseRepository.findById(dto.getPurchaseId())
@@ -58,12 +64,8 @@ public class PurchaseReturnService {
             throw new IllegalArgumentException("Purchase has no warehouse; cannot return stock.");
         }
 
-        if (dto.getReference() != null && !dto.getReference().trim().isEmpty() && purchaseReturnRepository.existsByReference(dto.getReference().trim())) {
-            throw new BusinessValidationException("Purchase return reference '" + dto.getReference() + "' already exists. Please use a unique reference.");
-        }
-
         PurchaseReturn purchaseReturn = new PurchaseReturn();
-        purchaseReturn.setReference(dto.getReference());
+        purchaseReturn.setReference(reference);
         purchaseReturn.setPurchase(purchase);
         purchaseReturn.setReturnDate(dto.getReturnDate() != null ? dto.getReturnDate() : LocalDate.now());
         purchaseReturn.setReason(dto.getReason());

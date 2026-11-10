@@ -42,6 +42,11 @@ public class OutletService {
         }
         else {
 
+            if (outletRepository.existsByName(dto.getName())) {
+                throw new com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException(
+                        "Outlet name '" + dto.getName() + "' already exists. Please use a different name.");
+            }
+
             Outlet outlet = new Outlet();
             outlet.setName(dto.getName());
             outlet.setEmail(dto.getEmail());
@@ -99,13 +104,19 @@ public class OutletService {
 
         String userId = UserContext.getUserId();
         if(!roleAuthorization.hasUpdateOutletPermission(userId)){
-            throw new RuntimeException("User does not have the permission to update outlet");
+            throw new SecurityException("User does not have the permission to update outlet");
         }
         else{
             return outletRepository.findById(id)
                     .map(outlet -> {
 
-                        if(dto.getName() != null) outlet.setName(dto.getName());
+                        if(dto.getName() != null) {
+                            if (!dto.getName().equals(outlet.getName()) && outletRepository.existsByName(dto.getName())) {
+                                throw new com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException(
+                                        "Outlet name '" + dto.getName() + "' already exists. Please use a different name.");
+                            }
+                            outlet.setName(dto.getName());
+                        }
                         if(dto.getEmail() != null) outlet.setEmail(dto.getEmail());
                         if(dto.getMobile() != null) outlet.setMobile(dto.getMobile());
                         if(dto.getCountry() != null) outlet.setCountry(dto.getCountry());
@@ -137,7 +148,7 @@ public class OutletService {
 
         String userId = UserContext.getUserId();
         if (!roleAuthorization.hasDeleteOutletPermission(userId)){
-            throw new RuntimeException("User does not have the permission to delete outlet");
+            throw new SecurityException("User does not have the permission to delete outlet");
         }
         return outletRepository.findById(id)
                 .map(outlet -> {
@@ -148,6 +159,26 @@ public class OutletService {
 
                     return outletRepository.save(outlet);
                 })
-                .orElseThrow(() -> new RuntimeException("User not found with id " + id));
+                .orElseThrow(() -> new RuntimeException("Outlet not found with id " + id));
+    }
+
+    //Restore Outlet
+    public Outlet restoreOutlet(Long id){
+        String userId = UserContext.getUserId();
+        if (!roleAuthorization.hasUpdateOutletPermission(userId)){
+            throw new SecurityException("User does not have permission to restore outlet");
+        }
+        return outletRepository.findById(id)
+                .map(outlet -> {
+                    outlet.setDeleted(false);
+                    outlet.setDeletedById(null);
+                    outlet.setDeletedDate(null);
+                    outlet.setDeletedTime(null);
+                    outlet.setUpdated_by_id(userId);
+                    outlet.setUpdated_date(LocalDate.now());
+                    outlet.setUpdated_time(LocalTime.now());
+                    return outletRepository.save(outlet);
+                })
+                .orElseThrow(() -> new RuntimeException("Outlet not found with id " + id));
     }
 }

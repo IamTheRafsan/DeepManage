@@ -69,7 +69,7 @@ public class DepositController {
 
         try{
             Deposit updatedDeposit = depositService.updateDeposit(id, dto);
-            return ResponseEntity.status(HttpStatus.CREATED).body(updatedDeposit);
+            return ResponseEntity.ok(updatedDeposit);
         } catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         } catch (Exception e){
@@ -91,6 +91,10 @@ public class DepositController {
             }
         }catch (SecurityException e){
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }catch (RuntimeException e){
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
+        }catch (Exception e){
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
         }
     }
 }

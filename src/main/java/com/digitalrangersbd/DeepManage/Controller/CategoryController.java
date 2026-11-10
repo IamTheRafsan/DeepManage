@@ -122,4 +122,21 @@ public class CategoryController {
             );
         }
     }
+
+    //Restore Category
+    @PutMapping("/restore/{id}")
+    public ResponseEntity<?> restoreCategory(@PathVariable Long id){
+        try{
+            Category restoredCategory = categoryService.restoreCategory(id);
+            return ResponseEntity.ok(restoredCategory);
+        }catch (SecurityException e){
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(
+                    new ErrorResponse(HttpStatus.FORBIDDEN.value(), HttpStatus.FORBIDDEN.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
+        }catch (Exception e){
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(
+                    new ErrorResponse(HttpStatus.INTERNAL_SERVER_ERROR.value(), HttpStatus.INTERNAL_SERVER_ERROR.getReasonPhrase(), e.getMessage(), LocalDateTime.now().toString())
+            );
+        }
+    }
 }

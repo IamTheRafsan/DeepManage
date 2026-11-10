@@ -18,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -85,7 +87,18 @@ public class PurchaseReportService {
         double returnedQuantity = 0.0;
         double netQuantity = 0.0;
 
-        long totalReturns = 0;
+        // Batch fetch return counts to avoid N+1 query per purchase
+        List<Long> purchaseIds = purchases.stream().map(Purchase::getId).toList();
+        Map<Long, Long> returnCountByPurchaseId = purchaseIds.isEmpty()
+                ? Map.of()
+                : purchaseReturnRepository.countReturnsByPurchaseIds(purchaseIds)
+                        .stream()
+                        .collect(Collectors.toMap(
+                                row -> (Long) row[0],
+                                row -> (Long) row[1]
+                        ));
+
+        long totalReturns = returnCountByPurchaseId.values().stream().mapToLong(Long::longValue).sum();
 
         for (Purchase purchase : purchases) {
             PurchaseReportPurchaseDto purchaseDto = mapToPurchaseReportPurchaseDto(purchase);
@@ -99,8 +112,6 @@ public class PurchaseReportService {
             purchasedQuantity += purchaseDto.getGrossQuantity();
             returnedQuantity += purchaseDto.getReturnedQuantity();
             netQuantity += purchaseDto.getNetQuantity();
-
-            totalReturns += purchaseReturnRepository.countReturnsByPurchaseId(purchase.getId());
         }
 
         report.setTotalPurchases((long) purchases.size());

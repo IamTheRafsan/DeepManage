@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 public interface PurchaseReturnRepository extends JpaRepository<PurchaseReturn, Long> {
 
@@ -58,5 +59,17 @@ public interface PurchaseReturnRepository extends JpaRepository<PurchaseReturn, 
     """)
     long countReturnsByPurchaseId(
             @Param("purchaseId") Long purchaseId
+    );
+
+    /** Batch count of PurchaseReturn documents grouped by purchaseId (avoids N+1 queries in reports). */
+    @Query("""
+        SELECT pr.purchase.id, COUNT(pr)
+        FROM PurchaseReturn pr
+        WHERE pr.deleted = false
+          AND pr.purchase.id IN :purchaseIds
+        GROUP BY pr.purchase.id
+    """)
+    List<Object[]> countReturnsByPurchaseIds(
+            @Param("purchaseIds") List<Long> purchaseIds
     );
 }

@@ -189,7 +189,7 @@ public class DepositService {
 
                     return depositRepository.save(deposit);
                 })
-                .orElseThrow(() -> new RuntimeException("User not found with id " + id));
+                .orElseThrow(() -> new RuntimeException("Deposit not found with id " + id));
 
     }
 }

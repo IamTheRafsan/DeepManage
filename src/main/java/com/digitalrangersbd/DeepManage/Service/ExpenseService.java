@@ -3,7 +3,6 @@ package com.digitalrangersbd.DeepManage.Service;
 import com.digitalrangersbd.DeepManage.Authorization.RoleAuthorization;
 import com.digitalrangersbd.DeepManage.Dto.ExpenseDto;
 import com.digitalrangersbd.DeepManage.Dto.ExpenseUpdateDto;
-import com.digitalrangersbd.DeepManage.Dto.OutletDto;
 import com.digitalrangersbd.DeepManage.Entity.*;
 import com.digitalrangersbd.DeepManage.JWT.UserContext;
 import com.digitalrangersbd.DeepManage.Repository.*;
@@ -189,7 +188,7 @@ public class ExpenseService {
 
                     return expenseRepository.save(expense);
                 })
-                .orElseThrow(() -> new RuntimeException("User not found with id " + id));
+                .orElseThrow(() -> new RuntimeException("Expense not found with id " + id));
 
     }
 }

@@ -48,6 +48,11 @@ public class WarehouseService {
         }
         else {
 
+            if (warehouseRepository.existsByName(dto.getName())) {
+                throw new com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException(
+                        "Warehouse name '" + dto.getName() + "' already exists. Please use a different name.");
+            }
+
             Warehouse warehouse = new Warehouse();
             warehouse.setName(dto.getName());
             warehouse.setEmail(dto.getEmail());
@@ -104,7 +109,13 @@ public class WarehouseService {
             return warehouseRepository.findById(id)
                     .map(warehouse -> {
 
-                        if(dto.getName() != null) warehouse.setName(dto.getName());
+                        if(dto.getName() != null) {
+                            if (!dto.getName().equals(warehouse.getName()) && warehouseRepository.existsByName(dto.getName())) {
+                                throw new com.digitalrangersbd.DeepManage.Exception.DuplicateResourceException(
+                                        "Warehouse name '" + dto.getName() + "' already exists. Please use a different name.");
+                            }
+                            warehouse.setName(dto.getName());
+                        }
                         if(dto.getEmail() != null) warehouse.setEmail(dto.getEmail());
                         if(dto.getMobile() != null) warehouse.setMobile(dto.getMobile());
                         if(dto.getCountry() != null) warehouse.setCountry(dto.getCountry());

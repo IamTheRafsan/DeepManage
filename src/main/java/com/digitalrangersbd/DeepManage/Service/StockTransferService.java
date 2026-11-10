@@ -237,7 +237,8 @@ public class StockTransferService {
             throw new InvalidStockOperationException("Delete and recreate the transfer to change items or locations");
         }
 
-        if (dto.getToOutletId() != null && !dto.getToOutletId().equals(transfer.getToOutlet().getId())) {
+        if (dto.getToOutletId() != null && transfer.getToOutlet() != null
+                && !dto.getToOutletId().equals(transfer.getToOutlet().getId())) {
             throw new InvalidStockOperationException("Delete and recreate the transfer to change items or locations");
         }
 

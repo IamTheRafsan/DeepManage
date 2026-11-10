@@ -24,13 +24,10 @@ import com.digitalrangersbd.DeepManage.Repository.RoleRepository;
 import com.digitalrangersbd.DeepManage.Repository.TenantRepository;
 import com.digitalrangersbd.DeepManage.Repository.UserRepository;
 import com.digitalrangersbd.DeepManage.Repository.WarehouseRepository;
-import jdk.dynalink.linker.LinkerServices;
-import org.springframework.expression.spel.ast.OpAnd;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.swing.text.html.Option;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -93,6 +90,12 @@ public class UserService {
                         .stream()
                         .map(Role::getName)
                         .toList(),
+                user.getWarehouse() != null
+                        ? user.getWarehouse().stream().map(Warehouse::getId).toList()
+                        : List.of(),
+                user.getOutlet() != null
+                        ? user.getOutlet().stream().map(Outlet::getId).toList()
+                        : List.of(),
                 user.getUserType() != null ? user.getUserType().name() : null,
                 user.isDeleted(),
                 user.getCreated_date(),
@@ -118,8 +121,9 @@ public class UserService {
         if (dto.getMobile() != null && !dto.getMobile().isBlank()
                 && userRepository.existsByMobile(dto.getMobile())) {
             throw new DuplicateResourceException("A user with mobile number '" + dto.getMobile() + "' is already registered.");
-        } else {
-            User user = new User();
+        }
+
+        User user = new User();
 
             user.setFirstName(dto.getFirstName());
             user.setLastName(dto.getLastName());
@@ -190,8 +194,6 @@ public class UserService {
             User saved = userRepository.save(user);
             provisionSignIn(saved, loginEmail, dto.getPassword(), roleSet);
             return saved;
-
-        }
     }
 
     /**
@@ -304,7 +306,7 @@ public class UserService {
                 throw new RuntimeException("Mobile already exists: " + dto.getMobile());
             }
         }
-        return userRepository.findById(id)
+        return Optional.of(existingUser)
                 .map(user -> {
                     if (dto.getFirstName() != null) user.setFirstName(dto.getFirstName());
                     if (dto.getLastName() != null) user.setLastName(dto.getLastName());

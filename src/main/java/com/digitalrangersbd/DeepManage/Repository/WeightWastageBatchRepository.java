@@ -10,13 +10,16 @@ import java.util.List;
 public interface WeightWastageBatchRepository extends JpaRepository<WeightWastage, Long> {
 
     @Query("""
-        SELECT wwi.purchaseItem.product.id as productId, SUM(wwi.quantity) as quantity
+        SELECT COALESCE(wwi.product.id, wwi.purchaseItem.product.id) as productId,
+               SUM(wwi.quantity) as quantity
         FROM WeightWastageItem wwi
         JOIN wwi.weightWastage ww
         WHERE ww.deleted = false
-        AND (:warehouseId IS NULL OR ww.purchase.warehouse.id = :warehouseId)
-        AND wwi.purchaseItem.product.id IN :productIds
-        GROUP BY wwi.purchaseItem.product.id
+        AND (:warehouseId IS NULL
+             OR ww.warehouse.id = :warehouseId
+             OR (ww.warehouse IS NULL AND ww.purchase IS NOT NULL AND ww.purchase.warehouse.id = :warehouseId))
+        AND COALESCE(wwi.product.id, wwi.purchaseItem.product.id) IN :productIds
+        GROUP BY COALESCE(wwi.product.id, wwi.purchaseItem.product.id)
         """)
     List<ProductQuantityProjection> getWeightWastageQuantityGroupedByProductIds(
             @Param("warehouseId") Long warehouseId,

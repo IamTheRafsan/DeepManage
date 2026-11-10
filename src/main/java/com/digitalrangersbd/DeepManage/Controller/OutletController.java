@@ -1,10 +1,7 @@
 package com.digitalrangersbd.DeepManage.Controller;
 import com.digitalrangersbd.DeepManage.Dto.OutletDto;
-import com.digitalrangersbd.DeepManage.Dto.OutletDto;
 import com.digitalrangersbd.DeepManage.Dto.OutletUpdateDto;
 import com.digitalrangersbd.DeepManage.Entity.Outlet;
-import com.digitalrangersbd.DeepManage.Entity.Outlet;
-import com.digitalrangersbd.DeepManage.Service.OutletService;
 import com.digitalrangersbd.DeepManage.Service.OutletService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -84,7 +81,7 @@ public class OutletController {
     public ResponseEntity<Outlet> updateOutlet(@PathVariable Long id, @Valid @RequestBody OutletUpdateDto dto){
         try{
             Outlet updatedOutlet = outletService.updateOutlet(id, dto);
-            return ResponseEntity.status(HttpStatus.CREATED).body(updatedOutlet);
+            return ResponseEntity.ok(updatedOutlet);
         }
         catch(SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
@@ -111,6 +108,24 @@ public class OutletController {
         }
         catch(SecurityException e) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        catch(Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
+        }
+    }
+
+    //Restore Outlet
+    @PutMapping("/restore/{id}")
+    public ResponseEntity<Outlet> restoreOutlet(@PathVariable Long id){
+        try{
+            Outlet restoredOutlet = outletService.restoreOutlet(id);
+            return ResponseEntity.ok(restoredOutlet);
+        }
+        catch(SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        }
+        catch(RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
         }
         catch(Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
