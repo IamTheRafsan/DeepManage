@@ -1,5 +1,6 @@
 package com.digitalrangersbd.DeepManage.Entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -25,9 +26,26 @@ public class Notification extends BaseEntity {
     private Long id;
 
     private String title;
+    
+    @Column(columnDefinition = "TEXT")
     private String message;
     
     private boolean readStatus = false;
+
+    @Column(name = "image_url", length = 500)
+    private String imageUrl;
+
+    /**
+     * Audience type: "ALL" for all tenants, or "SPECIFIC" for one/multiple targeted tenants.
+     */
+    @Column(name = "target_audience", length = 20, nullable = false)
+    private String targetAudience = "ALL";
+
+    /**
+     * Target tenant IDs (can be single ID or comma-separated list e.g. "tenant-1,tenant-2,tenant-3").
+     */
+    @Column(name = "target_tenant_ids", columnDefinition = "TEXT")
+    private String targetTenantIds;
 
     @ManyToOne
     @JoinColumn(name = "user_id")
