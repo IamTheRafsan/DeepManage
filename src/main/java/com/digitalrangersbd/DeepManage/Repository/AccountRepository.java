@@ -2,8 +2,12 @@ package com.digitalrangersbd.DeepManage.Repository;
 
 import com.digitalrangersbd.DeepManage.Entity.Account;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -21,4 +25,9 @@ public interface AccountRepository extends JpaRepository<Account, String> {
     Optional<Account> findByPhoneNumber(String phoneNumber);
 
     boolean existsByPhoneNumber(String phoneNumber);
+
+    List<Account> findAllByOrderByCreatedAtDesc();
+
+    @Query("SELECT COUNT(a) FROM Account a WHERE a.lastLoginAt >= :since")
+    long countActiveSince(@Param("since") Instant since);
 }

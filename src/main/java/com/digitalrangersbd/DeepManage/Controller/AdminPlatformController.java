@@ -1,15 +1,26 @@
 package com.digitalrangersbd.DeepManage.Controller;
 
+import com.digitalrangersbd.DeepManage.Dto.AdminCreateNotificationDto;
 import com.digitalrangersbd.DeepManage.Dto.AdminStatsDto;
 import com.digitalrangersbd.DeepManage.Dto.AdminSubscriptionRequestViewDto;
 import com.digitalrangersbd.DeepManage.Dto.AdminTenantViewDto;
 import com.digitalrangersbd.DeepManage.Dto.AdminUpdateTenantDto;
+import com.digitalrangersbd.DeepManage.Dto.AdminUserViewDto;
+import com.digitalrangersbd.DeepManage.Entity.Account;
+import com.digitalrangersbd.DeepManage.Entity.Membership;
+import com.digitalrangersbd.DeepManage.Entity.Notification;
 import com.digitalrangersbd.DeepManage.Entity.SubscriptionRequest;
 import com.digitalrangersbd.DeepManage.Entity.Tenant;
 import com.digitalrangersbd.DeepManage.Enum.SubscriptionStatus;
 import com.digitalrangersbd.DeepManage.Enum.SubscriptionTier;
+import com.digitalrangersbd.DeepManage.Repository.AccountRepository;
+import com.digitalrangersbd.DeepManage.Repository.MembershipRepository;
+import com.digitalrangersbd.DeepManage.Repository.NotificationRepository;
+import com.digitalrangersbd.DeepManage.Repository.ProductRepository;
+import com.digitalrangersbd.DeepManage.Repository.SaleRepository;
 import com.digitalrangersbd.DeepManage.Repository.SubscriptionRequestRepository;
 import com.digitalrangersbd.DeepManage.Repository.TenantRepository;
+import com.digitalrangersbd.DeepManage.Service.NotificationService;
 import com.digitalrangersbd.DeepManage.Service.SubscriptionService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -18,6 +29,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +43,12 @@ public class AdminPlatformController {
     private final SubscriptionRequestRepository subscriptionRequestRepository;
     private final TenantRepository tenantRepository;
     private final SubscriptionService subscriptionService;
+    private final AccountRepository accountRepository;
+    private final MembershipRepository membershipRepository;
+    private final ProductRepository productRepository;
+    private final SaleRepository saleRepository;
+    private final NotificationRepository notificationRepository;
+    private final NotificationService notificationService;
 
     @Value("${deepmanage.admin.secret-key:ShopAideAdminSecret2026!}")
     private String adminSecretKey;
@@ -37,10 +56,22 @@ public class AdminPlatformController {
     public AdminPlatformController(
             SubscriptionRequestRepository subscriptionRequestRepository,
             TenantRepository tenantRepository,
-            SubscriptionService subscriptionService) {
+            SubscriptionService subscriptionService,
+            AccountRepository accountRepository,
+            MembershipRepository membershipRepository,
+            ProductRepository productRepository,
+            SaleRepository saleRepository,
+            NotificationRepository notificationRepository,
+            NotificationService notificationService) {
         this.subscriptionRequestRepository = subscriptionRequestRepository;
         this.tenantRepository = tenantRepository;
         this.subscriptionService = subscriptionService;
+        this.accountRepository = accountRepository;
+        this.membershipRepository = membershipRepository;
+        this.productRepository = productRepository;
+        this.saleRepository = saleRepository;
+        this.notificationRepository = notificationRepository;
+        this.notificationService = notificationService;
     }
 
     private void verifyAdminAuth(String secretHeader) {
@@ -58,7 +89,7 @@ public class AdminPlatformController {
         return ResponseEntity.ok(Map.of("status", "SUCCESS", "message", "Admin authenticated"));
     }
 
-    /** Platform Statistics */
+    /** Comprehensive Platform Statistics */
     @GetMapping("/stats")
     public ResponseEntity<AdminStatsDto> getStats(
             @RequestHeader(value = "X-Admin-Secret", required = false) String secret) {
@@ -68,10 +99,122 @@ public class AdminPlatformController {
         long activePro = tenantRepository.countBySubscriptionTierAndSubscriptionStatus(
                 SubscriptionTier.PROFESSIONAL, SubscriptionStatus.ACTIVE);
         long pendingReq = subscriptionRequestRepository.countByStatus(SubscriptionStatus.PENDING);
+        BigDecimal monthlyRev = BigDecimal.valueOf(activePro * 299);
 
-        BigDecimal revenue = BigDecimal.valueOf(activePro * 299);
+        long totalUsers = accountRepository.count();
+        long active7Days = accountRepository.countActiveSince(Instant.now().minus(7, ChronoUnit.DAYS));
 
-        return ResponseEntity.ok(new AdminStatsDto(totalTenants, activePro, pendingReq, revenue));
+        long totalProducts = productRepository.count();
+        long totalSales = saleRepository.count();
+
+        // Total sales volume (all sales amount)
+        BigDecimal totalSalesVolume = BigDecimal.ZERO;
+        try {
+            var sales = saleRepository.findByDeletedFalse();
+            for (var s : sales) {
+                if (s.getTotalAmount() != null) {
+                    totalSalesVolume = totalSalesVolume.add(s.getTotalAmount());
+                }
+            }
+        } catch (Exception ignored) {}
+
+        return ResponseEntity.ok(new AdminStatsDto(
+                totalTenants,
+                activePro,
+                pendingReq,
+                monthlyRev,
+                totalUsers,
+                active7Days,
+                totalProducts,
+                totalSales,
+                totalSalesVolume
+        ));
+    }
+
+    /** List All Users and their Shop Activity */
+    @GetMapping("/users")
+    public ResponseEntity<List<AdminUserViewDto>> getAllUsers(
+            @RequestHeader(value = "X-Admin-Secret", required = false) String secret) {
+        verifyAdminAuth(secret);
+
+        List<Account> accounts = accountRepository.findAllByOrderByCreatedAtDesc();
+        List<AdminUserViewDto> dtoList = new ArrayList<>();
+
+        for (Account acc : accounts) {
+            String tenantId = null;
+            String shopName = null;
+            String shopSlug = null;
+            String roleName = null;
+
+            List<Membership> memberships = membershipRepository.findAllForAccount(acc.getAccountId());
+            if (!memberships.isEmpty()) {
+                Membership primary = memberships.get(0);
+                if (primary.getTenant() != null) {
+                    tenantId = primary.getTenant().getTenantId();
+                    shopName = primary.getTenant().getName();
+                    shopSlug = primary.getTenant().getSlug();
+                }
+                if (primary.getRoles() != null && !primary.getRoles().isEmpty()) {
+                    roleName = primary.getRoles().iterator().next().getName();
+                }
+            }
+
+            dtoList.add(new AdminUserViewDto(
+                    acc.getAccountId(),
+                    acc.getEmail(),
+                    acc.getDisplayName(),
+                    acc.getPhoneNumber(),
+                    acc.getStatus() != null ? acc.getStatus().name() : "ACTIVE",
+                    acc.isEmailVerified(),
+                    acc.getCreatedAt(),
+                    acc.getLastLoginAt(),
+                    tenantId,
+                    shopName,
+                    shopSlug,
+                    roleName
+            ));
+        }
+
+        return ResponseEntity.ok(dtoList);
+    }
+
+    /** Post Broadcast or Targeted Notification */
+    @PostMapping("/notifications")
+    public ResponseEntity<Notification> createNotification(
+            @RequestHeader(value = "X-Admin-Secret", required = false) String secret,
+            @RequestBody AdminCreateNotificationDto dto) {
+        verifyAdminAuth(secret);
+
+        Notification notification = new Notification();
+        notification.setTitle(dto.getTitle());
+        notification.setMessage(dto.getMessage());
+        notification.setImageUrl(dto.getImageUrl());
+        notification.setTargetAudience(dto.getTargetAudience() != null ? dto.getTargetAudience() : "ALL");
+        notification.setTargetTenantIds(dto.getTargetTenantIds());
+        notification.setCreated_date(LocalDate.now());
+        notification.setCreated_time(LocalTime.now());
+        notification.setCreated_by_name("Admin");
+
+        Notification saved = notificationService.createNotification(notification);
+        return ResponseEntity.ok(saved);
+    }
+
+    /** List All Notifications */
+    @GetMapping("/notifications")
+    public ResponseEntity<List<Notification>> getAllNotifications(
+            @RequestHeader(value = "X-Admin-Secret", required = false) String secret) {
+        verifyAdminAuth(secret);
+        return ResponseEntity.ok(notificationRepository.findAllByOrderByIdDesc());
+    }
+
+    /** Delete a Notification */
+    @DeleteMapping("/notifications/{id}")
+    public ResponseEntity<Void> deleteNotification(
+            @RequestHeader(value = "X-Admin-Secret", required = false) String secret,
+            @PathVariable Long id) {
+        verifyAdminAuth(secret);
+        notificationRepository.deleteById(id);
+        return ResponseEntity.ok().build();
     }
 
     /** List Subscription Requests */

@@ -16,4 +16,9 @@ public class AdminStatsDto {
     private long activeProTenants;
     private long pendingRequests;
     private BigDecimal monthlyRevenue;
+    private long totalUsers;
+    private long activeUsers7Days;
+    private long totalProducts;
+    private long totalSales;
+    private BigDecimal totalSalesVolume;
 }
