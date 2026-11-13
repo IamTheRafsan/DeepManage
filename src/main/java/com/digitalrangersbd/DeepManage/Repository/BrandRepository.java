@@ -15,6 +15,8 @@ public interface BrandRepository extends JpaRepository<Brand, Long> {
     boolean existsByName(String name);
     boolean existsByCode(String code);
 
+    java.util.Optional<Brand> findFirstByNameIgnoreCaseAndDeletedFalse(String name);
+
     List<Brand> findByDeletedFalseOrderByIdDesc();
 
     long countByDeletedFalse();

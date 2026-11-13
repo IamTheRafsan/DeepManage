@@ -6,6 +6,7 @@ import com.digitalrangersbd.DeepManage.Dto.AdminSubscriptionRequestViewDto;
 import com.digitalrangersbd.DeepManage.Dto.AdminTenantViewDto;
 import com.digitalrangersbd.DeepManage.Dto.AdminUpdateTenantDto;
 import com.digitalrangersbd.DeepManage.Dto.AdminUserViewDto;
+import com.digitalrangersbd.DeepManage.Dto.ProductBulkImportResultDto;
 import com.digitalrangersbd.DeepManage.Entity.Account;
 import com.digitalrangersbd.DeepManage.Entity.Membership;
 import com.digitalrangersbd.DeepManage.Entity.Notification;
@@ -21,11 +22,15 @@ import com.digitalrangersbd.DeepManage.Repository.SaleRepository;
 import com.digitalrangersbd.DeepManage.Repository.SubscriptionRequestRepository;
 import com.digitalrangersbd.DeepManage.Repository.TenantRepository;
 import com.digitalrangersbd.DeepManage.Service.NotificationService;
+import com.digitalrangersbd.DeepManage.Service.ProductBulkImportService;
 import com.digitalrangersbd.DeepManage.Service.SubscriptionService;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -49,6 +54,7 @@ public class AdminPlatformController {
     private final SaleRepository saleRepository;
     private final NotificationRepository notificationRepository;
     private final NotificationService notificationService;
+    private final ProductBulkImportService productBulkImportService;
 
     @Value("${deepmanage.admin.secret-key:ShopAideAdminSecret2026!}")
     private String adminSecretKey;
@@ -62,7 +68,8 @@ public class AdminPlatformController {
             ProductRepository productRepository,
             SaleRepository saleRepository,
             NotificationRepository notificationRepository,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            ProductBulkImportService productBulkImportService) {
         this.subscriptionRequestRepository = subscriptionRequestRepository;
         this.tenantRepository = tenantRepository;
         this.subscriptionService = subscriptionService;
@@ -72,6 +79,7 @@ public class AdminPlatformController {
         this.saleRepository = saleRepository;
         this.notificationRepository = notificationRepository;
         this.notificationService = notificationService;
+        this.productBulkImportService = productBulkImportService;
     }
 
     private void verifyAdminAuth(String secretHeader) {
@@ -356,5 +364,48 @@ public class AdminPlatformController {
                 tenant.isProfessional(),
                 tenant.getCreatedAt()
         ));
+    }
+
+    /**
+     * Download Sample Product Excel (.xlsx) or CSV template with Bangla headings and sample products.
+     */
+    @GetMapping("/products/sample-template")
+    public ResponseEntity<byte[]> downloadSampleTemplate(
+            @RequestHeader(value = "X-Admin-Secret", required = false) String secret,
+            @RequestParam(value = "format", defaultValue = "xlsx") String format) {
+        verifyAdminAuth(secret);
+
+        if ("csv".equalsIgnoreCase(format)) {
+            byte[] csvBytes = productBulkImportService.generateSampleCsv();
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"shopaide_sample_grocery_products.csv\"")
+                    .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
+                    .body(csvBytes);
+        } else {
+            byte[] xlsxBytes = productBulkImportService.generateSampleExcel();
+            return ResponseEntity.ok()
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"shopaide_sample_grocery_products.xlsx\"")
+                    .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                    .body(xlsxBytes);
+        }
+    }
+
+    /**
+     * Bulk Upload Products for a specific tenant from Excel (.xlsx/.xls) or CSV.
+     */
+    @PostMapping(value = "/tenants/{tenantId}/products/bulk-upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ProductBulkImportResultDto> bulkUploadProductsForTenant(
+            @RequestHeader(value = "X-Admin-Secret", required = false) String secret,
+            @PathVariable String tenantId,
+            @RequestParam("file") MultipartFile file) {
+        verifyAdminAuth(secret);
+
+        if (file == null || file.isEmpty()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "File is required and cannot be empty");
+        }
+
+        ProductBulkImportResultDto result = productBulkImportService.importProducts(tenantId, file);
+        return ResponseEntity.ok(result);
     }
 }

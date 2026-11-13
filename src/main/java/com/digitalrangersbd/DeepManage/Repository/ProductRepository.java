@@ -32,6 +32,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     boolean existsByCodeAndIdNot(String code, Long id);
 
+    boolean existsByBarcodeAndDeletedFalse(String barcode);
+
     Optional<Product> findByBarcodeAndDeletedFalse(String barcode);
 
     @Query("SELECT p FROM Product p WHERE p.deleted = false AND (:categoryId IS NULL OR p.category.id = :categoryId)")

@@ -17,6 +17,8 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
 
     boolean existsById(Long id);
 
+    java.util.Optional<Category> findFirstByNameIgnoreCaseAndDeletedFalse(String name);
+
     List<Category> findByDeletedFalseOrderByIdDesc();
 
     long countByDeletedFalse();
