@@ -73,6 +73,8 @@ public interface MembershipRepository extends JpaRepository<Membership, Long> {
 
     boolean existsByAccount_AccountIdAndTenant_TenantId(String accountId, String tenantId);
 
+    long countByTenant_TenantId(String tenantId);
+
     @Query("""
         SELECT m FROM Membership m
         JOIN FETCH m.tenant

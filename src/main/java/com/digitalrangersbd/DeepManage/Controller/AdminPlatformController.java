@@ -14,6 +14,7 @@ import com.digitalrangersbd.DeepManage.Entity.SubscriptionRequest;
 import com.digitalrangersbd.DeepManage.Entity.Tenant;
 import com.digitalrangersbd.DeepManage.Enum.SubscriptionStatus;
 import com.digitalrangersbd.DeepManage.Enum.SubscriptionTier;
+import com.digitalrangersbd.DeepManage.JWT.TenantContext;
 import com.digitalrangersbd.DeepManage.Repository.AccountRepository;
 import com.digitalrangersbd.DeepManage.Repository.MembershipRepository;
 import com.digitalrangersbd.DeepManage.Repository.NotificationRepository;
@@ -289,7 +290,7 @@ public class AdminPlatformController {
         return ResponseEntity.ok().build();
     }
 
-    /** List All Tenants */
+    /** List All Tenants with Activity & Progress Metrics */
     @GetMapping("/tenants")
     public ResponseEntity<List<AdminTenantViewDto>> getAllTenants(
             @RequestHeader(value = "X-Admin-Secret", required = false) String secret) {
@@ -298,7 +299,50 @@ public class AdminPlatformController {
         List<Tenant> tenants = tenantRepository.findAllByOrderByCreatedAtDesc();
         List<AdminTenantViewDto> dtoList = new ArrayList<>();
         for (Tenant t : tenants) {
-            dtoList.add(new AdminTenantViewDto(
+            long pCount = 0;
+            long sCount = 0;
+            BigDecimal sVolume = BigDecimal.ZERO;
+            Instant lastAct = t.getCreatedAt();
+            long uCount = 0;
+
+            try {
+                pCount = TenantContext.runAs(t.getTenantId(), () -> productRepository.countByDeletedFalse());
+            } catch (Exception ignored) {
+                try {
+                    pCount = TenantContext.runAs(t.getTenantId(), () -> productRepository.count());
+                } catch (Exception ignored2) {}
+            }
+
+            try {
+                sCount = TenantContext.runAs(t.getTenantId(), () -> saleRepository.countByDeletedFalse());
+            } catch (Exception ignored) {
+                try {
+                    sCount = TenantContext.runAs(t.getTenantId(), () -> saleRepository.count());
+                } catch (Exception ignored2) {}
+            }
+
+            try {
+                var sales = TenantContext.runAs(t.getTenantId(), () -> saleRepository.findByDeletedFalse());
+                if (sales != null) {
+                    for (var s : sales) {
+                        if (s.getTotalAmount() != null) {
+                            sVolume = sVolume.add(s.getTotalAmount());
+                        }
+                        if (s.getSaleDate() != null) {
+                            Instant saleInst = s.getSaleDate().atStartOfDay(java.time.ZoneOffset.UTC).toInstant();
+                            if (lastAct == null || saleInst.isAfter(lastAct)) {
+                                lastAct = saleInst;
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            try {
+                uCount = membershipRepository.countByTenant_TenantId(t.getTenantId());
+            } catch (Exception ignored) {}
+
+            var dto = new AdminTenantViewDto(
                     t.getTenantId(),
                     t.getName(),
                     t.getSlug(),
@@ -308,7 +352,13 @@ public class AdminPlatformController {
                     t.getSubscriptionExpiresAt(),
                     t.isProfessional(),
                     t.getCreatedAt()
-            ));
+            );
+            dto.setProductCount(pCount);
+            dto.setSaleCount(sCount);
+            dto.setTotalSalesVolume(sVolume);
+            dto.setUserCount(uCount);
+            dto.setLastActivityAt(lastAct);
+            dtoList.add(dto);
         }
         return ResponseEntity.ok(dtoList);
     }
