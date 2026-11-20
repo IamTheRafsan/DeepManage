@@ -78,25 +78,13 @@ public class OutletService {
     //View outlet
     public List<Outlet> getOutlet(){
 
-        String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasViewOutletPermission(userId)){
-            throw new SecurityException("User does not have permission to view outlet");
-        }
-        else{
-            return outletRepository.findByDeletedFalseOrderByIdDesc();
-        }
+        return outletRepository.findByDeletedFalseOrderByIdDesc();
     }
 
     //View outlet by id
     public Optional<Outlet> getOutletById(Long id){
 
-        String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasViewOutletPermission(userId)){
-            throw new SecurityException("User does not have permission to view outlet");
-        }
-        else{
-            return outletRepository.findById(id);
-        }
+        return outletRepository.findById(id);
     }
 
     //Update Outlet

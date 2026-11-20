@@ -255,11 +255,7 @@ public class UserService {
     //Get all users
     public Page<UserDataResponseDto> getAllUser(String searchQuery, boolean showDeleted, Pageable pageable) {
 
-        String userId = UserContext.getUserId();
-        if (!roleAuthorization.hasViewUserPermission(userId)) {
-            throw new SecurityException("User does not have permission to view users");
-        }
-
+        // Listing users for dropdowns (POS, customer selection) is open for tenant users
         Page<User> usersPage;
         if (searchQuery != null && !searchQuery.trim().isEmpty()) {
             usersPage = userRepository.searchUsers(searchQuery.trim(), showDeleted, pageable);

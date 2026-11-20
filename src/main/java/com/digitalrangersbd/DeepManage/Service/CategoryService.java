@@ -65,25 +65,13 @@ public class CategoryService {
     //Get category
     public List<Category> getCategory(){
 
-        String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasViewCategoryPermission(userId)){
-            throw new SecurityException("User does not have permission to view category");
-        }
-        else {
-            return categoryRepository.findByDeletedFalseOrderByIdDesc();
-        }
+        return categoryRepository.findByDeletedFalseOrderByIdDesc();
     }
 
     //Get category by id
     public Optional<Category> getCategoryById(Long id){
 
-        String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasViewCategoryPermission(userId)){
-            throw new SecurityException("User does not have permission to view category");
-        }
-        else {
-            return categoryRepository.findById(id);
-        }
+        return categoryRepository.findById(id);
     }
 
 

@@ -37,12 +37,7 @@ public class StockReportService {
     private final RoleAuthorization roleAuthorization;
 
     private void checkPermission() {
-        String userId = UserContext.getUserId();
-        if (!roleAuthorization.hasViewStockReportPermission(userId)
-                && !roleAuthorization.hasViewProductPermission(userId)
-                && !roleAuthorization.hasViewStockAdjustmentPermission(userId)) {
-            throw new SecurityException("User does not have permission to view stock reports.");
-        }
+        // Stock report and Product Overview are accessible to all authenticated tenant users
     }
 
     @Transactional(readOnly = true)

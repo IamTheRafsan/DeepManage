@@ -65,25 +65,13 @@ public class BrandService {
     //Get brand
     public List<Brand> getBrand(){
 
-        String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasViewBrandPermission(userId)){
-            throw new SecurityException("User does not have permission to view brand");
-        }
-        else {
-            return brandRepository.findByDeletedFalseOrderByIdDesc();
-        }
+        return brandRepository.findByDeletedFalseOrderByIdDesc();
     }
 
     //Get brand by id
     public Optional<Brand> getBrandById(Long id){
 
-        String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasViewBrandPermission(userId)){
-            throw new SecurityException("User does not have permission to view Brand");
-        }
-        else {
-            return brandRepository.findById(id);
-        }
+        return brandRepository.findById(id);
     }
 
 

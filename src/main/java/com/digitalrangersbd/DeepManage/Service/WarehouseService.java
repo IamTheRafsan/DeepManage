@@ -76,26 +76,13 @@ public class WarehouseService {
     //Get warehouse data
     public List<Warehouse> getWarehouse(){
 
-        String userId = UserContext.getUserId();
-
-        if(!roleAuthorization.hasViewWarehousePermission(userId)){
-            throw new SecurityException("User does not have permission to view warehouse");
-        }
-        else{
-            return warehouseRepository.findByDeletedFalseOrderByIdDesc();
-        }
+        return warehouseRepository.findByDeletedFalseOrderByIdDesc();
     }
 
     //Get warehouse by id
     public Optional<Warehouse> getWarehouseById(Long id){
 
-        String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasViewWarehousePermission(userId)){
-            throw new SecurityException("User does not have permission to view warehouse");
-        }
-        else{
-            return warehouseRepository.findById(id);
-        }
+        return warehouseRepository.findById(id);
     }
 
     //Update warehouse
@@ -157,10 +144,6 @@ public class WarehouseService {
     }
 
     public List<com.digitalrangersbd.DeepManage.Dto.WarehouseStockDto> getWarehouseStockBreakdown(Long warehouseId) {
-        String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasViewWarehousePermission(userId)){
-            throw new SecurityException("User does not have permission to view warehouse");
-        }
         return productStockRepository.findByWarehouseId(warehouseId).stream()
                 .map(ps -> new com.digitalrangersbd.DeepManage.Dto.WarehouseStockDto(
                         ps.getProduct().getId(),

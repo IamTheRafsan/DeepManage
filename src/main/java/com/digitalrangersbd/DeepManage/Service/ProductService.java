@@ -64,10 +64,7 @@ public class ProductService {
      * Only products with combined stock > 0 are returned.
      */
     public java.util.Map<Long, java.math.BigDecimal> getPosStockForOutlet(Long outletId) {
-        String userId = UserContext.getUserId();
-        if (!roleAuthorization.hasViewProductPermission(userId)) {
-            throw new SecurityException("User does not have permission to view products.");
-        }
+        // POS stock is accessible to all authenticated tenant users
 
         // Find the outlet and its linked warehouse (may be null)
         com.digitalrangersbd.DeepManage.Entity.Outlet outlet = outletRepository.findById(outletId)
@@ -98,10 +95,7 @@ public class ProductService {
     }
 
     public List<com.digitalrangersbd.DeepManage.Dto.LocationStockDto> getProductStockBreakdown(Long productId) {
-        String userId = UserContext.getUserId();
-        if (!roleAuthorization.hasViewProductPermission(userId)) {
-            throw new SecurityException("User does not have permission to view products.");
-        }
+        // Product stock breakdown is accessible to all authenticated tenant users
         List<com.digitalrangersbd.DeepManage.Entity.ProductStock> stocks = productStockRepository.findAllByProductId(productId);
         return stocks.stream().map(s -> {
             com.digitalrangersbd.DeepManage.Dto.LocationStockDto dto = new com.digitalrangersbd.DeepManage.Dto.LocationStockDto();
@@ -208,37 +202,20 @@ public class ProductService {
 
     //Get All Products
     public Page<Product> getAllProduct(String searchQuery, boolean showDeleted, Pageable pageable){
-
-        String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasViewProductPermission(userId)){
-            throw new SecurityException("User does not have permission to view products.");
+        // Product list is accessible to all authenticated tenant users
+        if (searchQuery != null && !searchQuery.trim().isEmpty()) {
+            return productRepository.searchProducts(searchQuery.trim(), showDeleted, pageable);
         }
-        else {
-            if (searchQuery != null && !searchQuery.trim().isEmpty()) {
-                return productRepository.searchProducts(searchQuery.trim(), showDeleted, pageable);
-            }
-            return productRepository.findByDeletedOrderByIdDesc(showDeleted, pageable);
-        }
+        return productRepository.findByDeletedOrderByIdDesc(showDeleted, pageable);
     }
 
     //Get products by id
     public Optional<Product> getProductById(Long id){
-
-        String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasViewProductPermission(userId)){
-            throw new SecurityException("User does not have permission to view products.");
-        }
-        else {
-            return productRepository.findById(id);
-        }
+        return productRepository.findById(id);
     }
 
     //Get product by barcode
     public Optional<Product> getProductByBarcode(String barcode){
-        String userId = UserContext.getUserId();
-        if(!roleAuthorization.hasViewProductPermission(userId)){
-            throw new SecurityException("User does not have permission to view products.");
-        }
         return productRepository.findByBarcodeAndDeletedFalse(barcode);
     }
 

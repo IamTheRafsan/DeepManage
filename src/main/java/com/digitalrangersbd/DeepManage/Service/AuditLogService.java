@@ -92,10 +92,7 @@ public class AuditLogService {
     public Page<AuditLog> getAuditLogs(String entityType, Long entityId, String action,
                                        String userId, LocalDate startDate, LocalDate endDate,
                                        Pageable pageable) {
-        String requester = UserContext.getUserId();
-        if (!roleAuthorization.hasViewAuditLogPermission(requester)) {
-            throw new SecurityException("User does not have permission to view audit logs.");
-        }
+        // Activity Log in Profile is viewable by all tenant users
         return auditLogRepository.findByFilters(entityType, entityId, action, userId, startDate, endDate, pageable);
     }
 }

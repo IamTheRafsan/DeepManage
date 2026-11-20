@@ -69,19 +69,11 @@ public class PaymentTypeService {
 
     //Get Payment types
     public List<PaymentType> getAllPaymentType() {
-        String userId = UserContext.getUserId();
-        if (!roleAuthorization.hasViewPaymentTypePermission(userId)) {
-            throw new SecurityException("User does not have permission to view payment types");
-        }
         return paymentTypeRepository.findByDeletedFalseOrderByIdDesc();
     }
 
     //Get Payment Type by id
     public Optional<PaymentType> getPaymentTypeById(Long id) {
-        String userId = UserContext.getUserId();
-        if (!roleAuthorization.hasViewPaymentTypePermission(userId)) {
-            throw new SecurityException("User does not have permission to view payment type");
-        }
         return paymentTypeRepository.findById(id);
     }
 
