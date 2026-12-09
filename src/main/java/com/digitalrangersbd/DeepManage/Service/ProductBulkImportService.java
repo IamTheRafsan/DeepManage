@@ -491,6 +491,10 @@ public class ProductBulkImportService {
         if (unitStr == null || unitStr.trim().isEmpty()) return UnitOfMeasure.PIECE;
         String u = unitStr.trim().toUpperCase();
 
+        for (UnitOfMeasure value : UnitOfMeasure.values()) {
+            if (value.name().equals(u)) return value;
+        }
+
         if (u.contains("কেজি") || u.contains("KG") || u.contains("KILO")) return UnitOfMeasure.KG;
         if (u.contains("গ্রাম") || u.contains("GRAM") || u.contains("GM")) return UnitOfMeasure.GRAM;
         if (u.contains("লিটার") || u.contains("LITER") || u.contains("LITRE") || u.equals("L")) return UnitOfMeasure.LITER;
@@ -499,6 +503,15 @@ public class ProductBulkImportService {
         if (u.contains("প্যাক") || u.contains("প্যাকেট") || u.contains("PACK")) return UnitOfMeasure.PACK;
         if (u.contains("ডজন") || u.contains("DOZEN")) return UnitOfMeasure.DOZEN;
         if (u.contains("মিটার") || u.contains("METER") || u.equals("M")) return UnitOfMeasure.METER;
+        if (u.contains("বস্তা") || u.contains("ব্যাগ") || u.contains("BAG") || u.contains("SACK")) return UnitOfMeasure.BAG;
+        if (u.contains("কার্টন") || u.contains("CARTON") || u.equals("CTN")) return UnitOfMeasure.CARTON;
+        if (u.contains("সিলিন্ডার") || u.contains("CYLINDER")) return UnitOfMeasure.CYLINDER;
+        if (u.contains("জার") || u.contains("JAR")) return UnitOfMeasure.JAR;
+        if (u.contains("বোতল") || u.contains("BOTTLE")) return UnitOfMeasure.BOTTLE;
+        if (u.contains("রোল") || u.contains("ROLL")) return UnitOfMeasure.ROLL;
+        if (u.contains("জোড়া") || u.contains("জোড়া") || u.contains("PAIR")) return UnitOfMeasure.PAIR;
+        if (u.contains("সেট") || u.equals("SETS")) return UnitOfMeasure.SET;
+        if (u.contains("ফুট") || u.contains("FEET") || u.contains("FOOT") || u.equals("FT")) return UnitOfMeasure.FEET;
 
         return UnitOfMeasure.PIECE;
     }

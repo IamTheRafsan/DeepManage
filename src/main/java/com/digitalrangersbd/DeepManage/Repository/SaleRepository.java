@@ -302,5 +302,28 @@ public interface SaleRepository extends JpaRepository<Sale, Long> {
     """)
     List<PartyOptionDto> findDistinctSaleCustomers();
 
+    // --- Customer ledger ---
+
+    /** A customer's live sales, oldest first (the order dues are settled in). */
+    @Query("SELECT s FROM Sale s WHERE s.deleted = false AND s.customer.user_id = :customerId "
+            + "ORDER BY s.saleDate ASC, s.id ASC")
+    List<Sale> findActiveByCustomerOldestFirst(@Param("customerId") String customerId);
+
+    /**
+     * One row per customer with live sales:
+     * [userId, firstName, lastName, mobile, totalSales, totalPaid, totalDue, dueInvoiceCount, saleCount, lastSaleDate].
+     * A sale's due is never negative — an over-paid sale counts as fully paid.
+     */
+    @Query("SELECT c.user_id, c.firstName, c.lastName, c.mobile, "
+            + "SUM(COALESCE(s.totalAmount, 0)), "
+            + "SUM(COALESCE(s.paidAmount, 0)), "
+            + "SUM(CASE WHEN COALESCE(s.totalAmount, 0) > COALESCE(s.paidAmount, 0) "
+            + "THEN COALESCE(s.totalAmount, 0) - COALESCE(s.paidAmount, 0) ELSE 0 END), "
+            + "SUM(CASE WHEN COALESCE(s.totalAmount, 0) > COALESCE(s.paidAmount, 0) THEN 1 ELSE 0 END), "
+            + "COUNT(s), MAX(s.saleDate) "
+            + "FROM Sale s JOIN s.customer c WHERE s.deleted = false "
+            + "GROUP BY c.user_id, c.firstName, c.lastName, c.mobile")
+    List<Object[]> customerBalances();
+
     Page<Sale> findByDeletedTrue(Pageable pageable);
 }

@@ -269,5 +269,27 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
     );
 
 
+    // --- Supplier ledger ---
+
+    /** A supplier's live purchases, oldest first (the order dues are settled in). */
+    @Query("SELECT p FROM Purchase p WHERE p.deleted = false AND p.supplier.user_id = :supplierId "
+            + "ORDER BY p.purchaseDate ASC, p.id ASC")
+    List<Purchase> findActiveBySupplierOldestFirst(@Param("supplierId") String supplierId);
+
+    /**
+     * One row per supplier with live purchases:
+     * [userId, firstName, lastName, mobile, totalPurchases, totalPaid, totalDue, dueInvoiceCount, purchaseCount, lastPurchaseDate].
+     */
+    @Query("SELECT u.user_id, u.firstName, u.lastName, u.mobile, "
+            + "SUM(COALESCE(p.totalAmount, 0)), "
+            + "SUM(COALESCE(p.paidAmount, 0)), "
+            + "SUM(CASE WHEN COALESCE(p.totalAmount, 0) > COALESCE(p.paidAmount, 0) "
+            + "THEN COALESCE(p.totalAmount, 0) - COALESCE(p.paidAmount, 0) ELSE 0 END), "
+            + "SUM(CASE WHEN COALESCE(p.totalAmount, 0) > COALESCE(p.paidAmount, 0) THEN 1 ELSE 0 END), "
+            + "COUNT(p), MAX(p.purchaseDate) "
+            + "FROM Purchase p JOIN p.supplier u WHERE p.deleted = false "
+            + "GROUP BY u.user_id, u.firstName, u.lastName, u.mobile")
+    List<Object[]> supplierBalances();
+
     Page<Purchase> findByDeletedTrue(Pageable pageable);
 }
