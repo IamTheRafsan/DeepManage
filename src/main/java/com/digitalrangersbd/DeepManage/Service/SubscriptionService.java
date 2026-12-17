@@ -27,7 +27,7 @@ import java.util.UUID;
  *   <li>Nightly expiry check demotes PROFESSIONAL tenants whose window has closed</li>
  * </ul>
  *
- * <p>Monthly price: ৳299 (stored as {@link #PRICE_PER_MONTH}).
+ * <p>Base monthly price defaults to ৳249 (1 month ৳249, 6 months ৳219/mo, 12 months ৳199/mo).
  */
 @Service
 public class SubscriptionService {
@@ -40,7 +40,7 @@ public class SubscriptionService {
      * Change the property (or set SUBSCRIPTION_PRICE_PER_MONTH env var) to update
      * the price without a code change.
      */
-    @org.springframework.beans.factory.annotation.Value("${deepmanage.subscription.price-per-month:299}")
+    @org.springframework.beans.factory.annotation.Value("${deepmanage.subscription.price-per-month:249}")
     private int pricePerMonth;
 
     /**
@@ -132,7 +132,8 @@ public class SubscriptionService {
 
     /**
      * Admin approves a subscription request.
-     * Upgrades the tenant to PROFESSIONAL for 30 days from now.
+     * Upgrades (or extends, if already active) the tenant to PROFESSIONAL for
+     * the requested number of months (12 months = 365 days; otherwise 30 * months).
      */
     @Transactional
     public void approveRequest(String requestId) {
@@ -143,14 +144,22 @@ public class SubscriptionService {
             throw new IllegalStateException("Request is not in PENDING status.");
         }
 
+        int months = req.getMonths() > 0 ? req.getMonths() : 1;
+        long daysToAdd = months == 12 ? 365L : (long) SUBSCRIPTION_DAYS * months;
+
         Instant now = Instant.now();
-        Instant expiry = now.plus(SUBSCRIPTION_DAYS, ChronoUnit.DAYS);
+        Tenant tenant = requireTenant(req.getTenantId());
+        Instant base = (tenant.getSubscriptionTier() == SubscriptionTier.PROFESSIONAL
+                && tenant.getSubscriptionExpiresAt() != null
+                && tenant.getSubscriptionExpiresAt().isAfter(now))
+                ? tenant.getSubscriptionExpiresAt()
+                : now;
+        Instant expiry = base.plus(daysToAdd, ChronoUnit.DAYS);
 
         req.setStatus(SubscriptionStatus.ACTIVE);
         req.setReviewedAt(now);
         requestRepository.save(req);
 
-        Tenant tenant = requireTenant(req.getTenantId());
         tenant.setSubscriptionTier(SubscriptionTier.PROFESSIONAL);
         tenant.setSubscriptionStatus(SubscriptionStatus.ACTIVE);
         tenant.setSubscriptionExpiresAt(expiry);
@@ -162,7 +171,9 @@ public class SubscriptionService {
 
     /**
      * Admin rejects a subscription request.
-     * Starts a 5-day cooldown before the tenant can re-submit.
+     * Starts a 5-day cooldown before the tenant can re-submit. If the tenant
+     * still has paid active Pro time remaining from an earlier period, keeps
+     * their status ACTIVE instead of revoking existing access.
      */
     @Transactional
     public void rejectRequest(String requestId, String adminNote) {
@@ -182,7 +193,10 @@ public class SubscriptionService {
         requestRepository.save(req);
 
         Tenant tenant = requireTenant(req.getTenantId());
-        tenant.setSubscriptionStatus(SubscriptionStatus.REJECTED);
+        boolean stillHasPaidTime = tenant.getSubscriptionTier() == SubscriptionTier.PROFESSIONAL
+                && tenant.getSubscriptionExpiresAt() != null
+                && tenant.getSubscriptionExpiresAt().isAfter(now);
+        tenant.setSubscriptionStatus(stillHasPaidTime ? SubscriptionStatus.ACTIVE : SubscriptionStatus.REJECTED);
         tenant.setSubscriptionReviewedAt(now);
         tenant.setSubscriptionCooldownUntil(cooldown);
         tenant.setUpdatedAt(now);

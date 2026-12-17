@@ -106,10 +106,15 @@ public class Tenant {
         return status == TenantStatus.TRIAL || status == TenantStatus.ACTIVE;
     }
 
-    /** True when this tenant currently has an active PROFESSIONAL subscription. */
+    /**
+     * True when this tenant currently has an active PROFESSIONAL subscription.
+     * Preserves Pro entitlement while an already-active subscriber awaits approval
+     * of an early renewal request.
+     */
     public boolean isProfessional() {
         return subscriptionTier == SubscriptionTier.PROFESSIONAL
-                && subscriptionStatus == SubscriptionStatus.ACTIVE
+                && (subscriptionStatus == SubscriptionStatus.ACTIVE
+                    || subscriptionStatus == SubscriptionStatus.PENDING)
                 && subscriptionExpiresAt != null
                 && subscriptionExpiresAt.isAfter(Instant.now());
     }
